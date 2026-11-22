@@ -9,7 +9,31 @@ in
 {
   modifications =
     final: prev:
+    let
+      mapleMonoVersion = "8.0-beta.3";
+
+      overrideMapleMono =
+        package: pname: hash:
+        package.overrideAttrs (_: {
+          version = mapleMonoVersion;
+          src = prev.fetchurl {
+            url = "https://github.com/subframe7536/maple-font/releases/download/v${mapleMonoVersion}/${pname}.zip";
+            inherit hash;
+          };
+        });
+    in
     {
+      maple-mono = prev.maple-mono // {
+        NormalNL-TTF =
+          overrideMapleMono prev.maple-mono.NormalNL-TTF "MapleMonoNormalNL-TTF"
+            "sha256-wyK+G0MjahyfwzCcFiHulp/4kzgJ1m7SIWTm+x7ZSgI=";
+        NormalNL-NF-unhinted =
+          overrideMapleMono prev.maple-mono.NormalNL-NF-unhinted "MapleMonoNormalNL-NF-unhinted"
+            "sha256-t2qvY1Q4i7z1O1tXvoRyE7jCdGyAVUsKvvmMjZnn7Sg=";
+        NormalNL-NF-CN-unhinted =
+          overrideMapleMono prev.maple-mono.NormalNL-NF-CN-unhinted "MapleMonoNormalNL-NF-CN-unhinted"
+            "sha256-7TxmV032k6KG2VOXhP9986fYobgAfDFQE472HgS96PY=";
+      };
       stable = import inputs.nixpkgs-stable {
         system = final.stdenv.hostPlatform.system;
         config = nc.nixpkgs.config;
@@ -30,9 +54,4 @@ in
     // (inputs.akpkgs.overlays.default final prev);
 
   nur = inputs.nur.overlays.default;
-
-  # TIP: Remove once the locked sops-nix no longer requires buildGo125Module.
-  sops-go-compat = _final: prev: {
-    buildGo125Module = prev.buildGoModule;
-  };
 }

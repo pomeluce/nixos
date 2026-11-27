@@ -208,6 +208,7 @@
         - name: AI
           type: select
           proxies:
+          - Proxies
           - Singapore
           - Taiwan
           - Japan

@@ -33,5 +33,21 @@ in
       sopsFile = ../../secrets/ssl.yaml;
       owner = config.users.users.nginx.name;
     };
+
+    secrets.GOOGLE_API_KEY = lib.mkIf mo.desktop.enable {
+      sopsFile = ../../secrets/google.yaml;
+      mode = "0400";
+      owner = config.users.users."${mo.username}".name;
+    };
+    secrets.GOOGLE_DEFAULT_CLIENT_ID = lib.mkIf mo.desktop.enable {
+      sopsFile = ../../secrets/google.yaml;
+      mode = "0400";
+      owner = config.users.users."${mo.username}".name;
+    };
+    secrets.GOOGLE_DEFAULT_CLIENT_SECRET = lib.mkIf mo.desktop.enable {
+      sopsFile = ../../secrets/google.yaml;
+      mode = "0400";
+      owner = config.users.users."${mo.username}".name;
+    };
   };
 }

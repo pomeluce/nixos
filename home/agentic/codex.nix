@@ -19,6 +19,17 @@ let
         };
       };
     };
+    tui = {
+      status_line = [
+        "model-with-reasoning"
+        "project-name"
+        "git-branch"
+        "context-used"
+        "used-tokens"
+        "thread-name"
+      ];
+      status_line_use_colors = true;
+    };
   };
 
   codexDefaultToml = tomlFormat.generate "codex-config-default.toml" fixedSettings;

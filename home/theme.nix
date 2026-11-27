@@ -38,7 +38,7 @@ in
         cursor-size = mo.desktop.cursor.size;
         cursor-theme = "${mo.desktop.cursor.theme}";
         font-name = "PingFang SC 11";
-        gtk-theme = "WhiteSur-Dark";
+        gtk-theme = "adw-gtk3";
         icon-theme = "${mo.desktop.icon.theme}";
         monospace-font-name = "Maple Mono Normal NL NF 10";
         text-scaling-factor = mo.desktop.scaling.gtk;

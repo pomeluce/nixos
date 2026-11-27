@@ -1,4 +1,4 @@
-"""Capture the current Niri layout once, without replacing user-owned profiles."""
+"""Capture the current Niri layout once as Niri KDL, without replacing user-owned config."""
 
 import argparse
 import collections
@@ -10,7 +10,18 @@ import tempfile
 from pathlib import Path
 
 
-def initial_profile(outputs):
+def _format_scale(scale):
+    return f"{float(scale):.6f}".rstrip("0").rstrip(".")
+
+
+def _normalize_transform(transform):
+    normalized = transform.lower().replace("_", "")
+    if normalized.startswith("flipped") and normalized != "flipped":
+        return "flipped-" + normalized.removeprefix("flipped")
+    return normalized
+
+
+def initial_outputs_kdl(outputs):
     displays = list(outputs.values())
     if not any(display.get("logical") is not None for display in displays):
         raise ValueError("no enabled displays to migrate")
@@ -22,27 +33,30 @@ def initial_profile(outputs):
         for display in displays
     ]
     counts = collections.Counter(descriptions)
-    lines = ["profile initial {"]
+    blocks = []
     for display, description in zip(displays, descriptions):
         criteria = description if counts[description] == 1 else display["name"]
-        output = f"  output {json.dumps(criteria, ensure_ascii=False)}"
+        header = f"output {json.dumps(criteria, ensure_ascii=False)} {{"
         logical = display.get("logical")
         if logical is None:
-            lines.append(f"{output} disable")
+            blocks.append("\n".join([header, "    off", "}"]))
             continue
 
         mode = display["modes"][display["current_mode"]]
-        transform = logical["transform"].lower().replace("_", "")
-        if transform.startswith("flipped") and transform != "flipped":
-            transform = "flipped-" + transform.removeprefix("flipped")
-        lines.append(
-            f"{output} enable"
-            f" mode {mode['width']}x{mode['height']}@{mode['refresh_rate'] / 1000:.3f}Hz"
-            f" position {logical['x']},{logical['y']}"
-            f" scale {logical['scale']} transform {transform}"
-            f" adaptive_sync {'on' if display.get('vrr_enabled') else 'off'}"
-        )
-    return "\n".join([*lines, "}", ""])
+        transform = _normalize_transform(logical["transform"])
+        lines = [
+            header,
+            f'    mode "{mode["width"]}x{mode["height"]}@{mode["refresh_rate"] / 1000:.3f}"',
+            f"    scale {_format_scale(logical['scale'])}",
+            f"    position x={logical['x']} y={logical['y']}",
+        ]
+        if transform != "normal":
+            lines.append(f'    transform "{transform}"')
+        if display.get("vrr_enabled"):
+            lines.append("    variable-refresh-rate")
+        lines.append("}")
+        blocks.append("\n".join(lines))
+    return "\n\n".join(blocks) + "\n"
 
 
 def session_environment():
@@ -80,7 +94,7 @@ def initialize(path, ensure=False):
             timeout=5,
             check=True,
         )
-        content = initial_profile(json.loads(result.stdout))
+        content = initial_outputs_kdl(json.loads(result.stdout))
     except (
         OSError,
         subprocess.SubprocessError,
@@ -93,7 +107,7 @@ def initialize(path, ensure=False):
         if not ensure:
             return
         content = (
-            "# Layouts saved by wdisplays; no active layout was available to migrate.\n"
+            "// Managed by niri-display-settings; no active layout was available to migrate.\n"
         )
 
     path.parent.mkdir(parents=True, exist_ok=True)

@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from init_displays import initial_profile, initialize, session_environment
+from init_displays import initial_outputs_kdl, initialize, session_environment
 
 
 def display(name="eDP-1", serial="1234"):
@@ -24,53 +24,58 @@ def display(name="eDP-1", serial="1234"):
     }
 
 
-class InitialProfileTests(unittest.TestCase):
+class InitialOutputsKdlTests(unittest.TestCase):
     def test_preserves_mode_scale_position_rotation_and_disabled_outputs(self):
         internal = display()
+        internal["logical"]["scale"] = 1.0
         external = display("DP-1", "5678")
         external["logical"].update(x=2134, y=-100, transform="Flipped90")
         external["vrr_enabled"] = True
         disabled = display("HDMI-A-1", None)
         disabled["logical"] = None
         disabled["current_mode"] = None
-        profile = initial_profile(
+        kdl = initial_outputs_kdl(
             {"internal": internal, "external": external, "disabled": disabled}
         )
-        self.assertIn(
-            'output "Example Panel 1234" enable mode 3200x2000@165.001Hz', profile
-        )
-        self.assertIn(
-            "position 2134,-100 scale 1.5 transform flipped-90 adaptive_sync on",
-            profile,
-        )
-        self.assertIn('output "HDMI-A-1" disable', profile)
+        self.assertIn('output "Example Panel 1234" {', kdl)
+        self.assertIn('    mode "3200x2000@165.001"', kdl)
+        self.assertIn("    scale 1\n", kdl)
+        self.assertIn("    position x=0 y=0", kdl)
+        self.assertIn('output "Example Panel 5678" {', kdl)
+        self.assertIn("    position x=2134 y=-100", kdl)
+        self.assertIn("    scale 1.5\n", kdl)
+        self.assertIn('    transform "flipped-90"', kdl)
+        self.assertIn("    variable-refresh-rate", kdl)
+        self.assertNotIn('transform "normal"', kdl)
+        self.assertIn('output "HDMI-A-1" {\n    off\n}', kdl)
 
     def test_duplicate_descriptions_use_connectors(self):
-        profile = initial_profile({"one": display("DP-1"), "two": display("DP-2")})
-        self.assertIn('output "DP-1" enable', profile)
-        self.assertIn('output "DP-2" enable', profile)
+        kdl = initial_outputs_kdl({"one": display("DP-1"), "two": display("DP-2")})
+        self.assertIn('output "DP-1" {', kdl)
+        self.assertIn('output "DP-2" {', kdl)
 
     def test_quotes_in_display_identity_are_escaped(self):
         output = display()
         output["model"] = 'Panel "Pro"'
         self.assertIn(
-            r'output "Example Panel \"Pro\" 1234"', initial_profile({"one": output})
+            r'output "Example Panel \"Pro\" 1234" {',
+            initial_outputs_kdl({"one": output}),
         )
 
     def test_empty_or_all_disabled_layout_is_not_saved(self):
         with self.assertRaises(ValueError):
-            initial_profile({})
+            initial_outputs_kdl({})
         output = display()
         output["logical"] = None
         with self.assertRaises(ValueError):
-            initial_profile({"one": output})
+            initial_outputs_kdl({"one": output})
 
 
 class InitializationTests(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
-        self.path = Path(self.directory.name) / "kanshi" / "config"
+        self.path = Path(self.directory.name) / "niri" / "output.kdl"
         self.environment = patch("init_displays.session_environment", return_value={})
         self.environment.start()
         self.addCleanup(self.environment.stop)
@@ -90,10 +95,10 @@ class InitializationTests(unittest.TestCase):
 
     def test_preserves_existing_file_and_symlink(self):
         self.path.parent.mkdir()
-        self.path.write_text("# user configuration\n")
+        self.path.write_text("// user configuration\n")
         with patch("init_displays.subprocess.run") as command:
             initialize(self.path)
-            self.assertEqual(self.path.read_text(), "# user configuration\n")
+            self.assertEqual(self.path.read_text(), "// user configuration\n")
             self.path.unlink()
             self.path.symlink_to(self.path.parent / "missing-target")
             initialize(self.path, ensure=True)
@@ -109,13 +114,13 @@ class InitializationTests(unittest.TestCase):
             self.assertFalse(self.path.exists())
             initialize(self.path, ensure=True)
         self.assertTrue(self.path.exists())
-        self.assertNotIn("profile", self.path.read_text())
+        self.assertNotIn("output ", self.path.read_text())
 
     def test_file_created_concurrently_is_not_overwritten(self):
         real_link = os.link
 
         def create_competing_file(source, target):
-            target.write_text("# concurrently saved\n")
+            target.write_text("// concurrently saved\n")
             real_link(source, target)
 
         result = subprocess.CompletedProcess(
@@ -126,7 +131,7 @@ class InitializationTests(unittest.TestCase):
             patch("init_displays.os.link", side_effect=create_competing_file),
         ):
             initialize(self.path)
-        self.assertEqual(self.path.read_text(), "# concurrently saved\n")
+        self.assertEqual(self.path.read_text(), "// concurrently saved\n")
 
 
 class SessionEnvironmentTests(unittest.TestCase):

@@ -211,13 +211,20 @@ imported by `system/default.nix`; apply the NixOS configuration for your host to
 install the browser and policies together.
 
 After all Chromium windows close normally, Chromium clears browsing/search and
-download history, cookies, site storage, cache, autofill data, site permissions,
-and hosted app data. Websites require login again, and site permissions must be
-granted again. Downloaded files, bookmarks, extensions, and saved passwords are
-retained. Background mode, browser sign-in, sync, remote search suggestions,
-metrics reporting, URL-keyed data collection (the **Make searches and browsing
-better** setting), and address/payment autofill are disabled. Startup opens a new
-tab instead of restoring the previous session.
+download history, cache, saved form data, and site settings. Cookies, website
+sessions, and hosted app data are retained. Downloaded files, bookmarks,
+extensions, and saved passwords are retained. Background mode, remote search
+suggestions, metrics reporting,
+URL-keyed data collection (the **Make searches and browsing better** setting),
+and address/payment autofill are disabled. Browser sign-in and sync are enabled
+through the Google API and OAuth credentials managed by `secrets/google.yaml`.
+Startup opens a new tab instead of restoring the previous session.
+
+The Chromium launcher reads `GOOGLE_API_KEY`, `GOOGLE_DEFAULT_CLIENT_ID`, and
+`GOOGLE_DEFAULT_CLIENT_SECRET` from the sops-nix runtime secret paths. These values
+are never embedded in the Nix store or passed as command-line arguments. Chromium
+upstream still applies its account-sign-in restrictions, so Google may require the
+OAuth client and account to be eligible for Chromium sign-in.
 
 Password saving and password autofill are disabled on all sites with
 `PasswordManagerEnabled = false` and `PasswordManagerBlocklist = [ "*" ]`.

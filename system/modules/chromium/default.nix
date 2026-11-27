@@ -9,6 +9,27 @@ let
   browser = pkgs.chromium.override { commandLineArgs = "--enable-wayland-ime --no-first-run"; };
   preferences = removeAttrs config.programs.chromium.initialPrefs [ "distribution" ];
   defaults = pkgs.writeText "chromium-profile-defaults.json" (builtins.toJSON preferences);
+  googleSecrets = [
+    {
+      name = "GOOGLE_API_KEY";
+      path = config.sops.secrets.GOOGLE_API_KEY.path;
+    }
+    {
+      name = "GOOGLE_DEFAULT_CLIENT_ID";
+      path = config.sops.secrets.GOOGLE_DEFAULT_CLIENT_ID.path;
+    }
+    {
+      name = "GOOGLE_DEFAULT_CLIENT_SECRET";
+      path = config.sops.secrets.GOOGLE_DEFAULT_CLIENT_SECRET.path;
+    }
+  ];
+  googleEnvironment = lib.concatMapStringsSep "\n" (secret: ''
+    if [ ! -r ${lib.escapeShellArg secret.path} ]; then
+      echo "Chromium Google credential is unavailable: ${secret.name}" >&2
+      exit 1
+    fi
+    export ${secret.name}="$(< ${lib.escapeShellArg secret.path})"
+  '') googleSecrets;
 in
 {
   config = lib.mkIf config.mo.desktop.enable {
@@ -19,6 +40,7 @@ in
         nativeBuildInputs = [ pkgs.makeWrapper ];
         postBuild = ''
           wrapProgram "$out/bin/chromium" \
+            --run ${lib.escapeShellArg googleEnvironment} \
             --run ${lib.escapeShellArg "${pkgs.python3}/bin/python3 ${./profile.py} ${defaults} \"$@\""}
         '';
       })
@@ -31,19 +53,17 @@ in
         ClearBrowsingDataOnExitList = [
           "browsing_history"
           "download_history"
-          "cookies_and_other_site_data"
           "cached_images_and_files"
           "autofill"
           "site_settings"
-          "hosted_app_data"
         ];
         AllowDeletingBrowserHistory = true;
         BackgroundModeEnabled = false;
         RestoreOnStartup = 5; # Open a new tab instead of restoring the last session.
         DefaultBrowserSettingEnabled = false;
         PromotionsEnabled = false;
-        BrowserSignin = 0;
-        SyncDisabled = true;
+        BrowserSignin = 1;
+        SyncDisabled = false;
         SearchSuggestEnabled = false;
         UrlKeyedAnonymizedDataCollectionEnabled = false;
         MetricsReportingEnabled = false;

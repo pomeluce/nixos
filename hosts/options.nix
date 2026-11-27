@@ -41,6 +41,11 @@ in
         default = true;
         description = "Enable CCSwitch when agentic tools are enabled";
       };
+      antigravity = mkOption {
+        type = types.bool;
+        default = true;
+        description = "Enable Antigravity CLI when agentic tools are enabled";
+      };
       claude = mkOption {
         type = types.bool;
         default = true;

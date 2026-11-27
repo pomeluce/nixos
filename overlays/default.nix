@@ -54,4 +54,6 @@ in
     // (inputs.akpkgs.overlays.default final prev);
 
   nur = inputs.nur.overlays.default;
+
+  llm-agents = inputs.llm-agents.overlays.shared-nixpkgs;
 }

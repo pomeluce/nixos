@@ -6,6 +6,7 @@
 }:
 let
   layoutPath = "${config.xdg.configHome}/kanshi/config";
+  locale = config.home.sessionVariables;
 
   initializeLayout = pkgs.writeShellApplication {
     name = "niri-initialize-layout";
@@ -26,6 +27,10 @@ let
       wrapProgram "$out/bin/wdisplays" \
         --add-flags "--kanshi --no-auto-apply" \
         --set WDISPLAYS_KANSHI_CONFIG ${lib.escapeShellArg layoutPath} \
+        --set-default LANG ${lib.escapeShellArg locale.LANG} \
+        --set-default LANGUAGE ${lib.escapeShellArg locale.LANGUAGE} \
+        --set-default LC_ALL ${lib.escapeShellArg locale.LC_ALL} \
+        --set-default LC_MESSAGES ${lib.escapeShellArg locale.LC_ALL} \
         --prefix PATH : ${lib.makeBinPath [ pkgs.kanshi ]}
     '';
   };

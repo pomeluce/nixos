@@ -27,26 +27,34 @@
     nur = {
       url = "github:nix-community/NUR";
       inputs.nixpkgs.follows = "nixpkgs";
+      inputs.flake-parts.follows = "flake-parts";
     };
     akpkgs = {
       url = "github:pomeluce/nixpkgs";
       inputs.nixpkgs.follows = "nixpkgs";
+      inputs.flake-parts.follows = "flake-parts";
     };
     akzsh = {
       url = "github:pomeluce/akiron-zsh";
       inputs.nixpkgs.follows = "nixpkgs";
+      inputs.flake-parts.follows = "flake-parts";
     };
     akvim = {
       url = "github:pomeluce/nvim";
       inputs.nixpkgs.follows = "nixpkgs";
+      inputs.flake-parts.follows = "flake-parts";
+      inputs.akpkgs.follows = "akpkgs";
+      inputs.home-manager.follows = "home-manager";
     };
     akmux = {
       url = "github:pomeluce/akiron-mux";
       inputs.nixpkgs.follows = "nixpkgs";
+      inputs.flake-parts.follows = "flake-parts";
     };
     llm-agents = {
       url = "github:numtide/llm-agents.nix";
       inputs.nixpkgs.follows = "nixpkgs";
+      inputs.flake-parts.follows = "flake-parts";
     };
     noctalia = {
       url = "github:noctalia-dev/noctalia";
@@ -97,12 +105,10 @@
         { pkgs, lib, ... }:
         {
           packages = import "${inputs.akpkgs}/pkgs" {
-            pkgs = import nixpkgs {
+            pkgs = (import ./lib { }).mkPkgs {
+              inherit nixpkgs self;
               inherit (pkgs.stdenv.hostPlatform) system;
-              config =
-                (import ./nix/nixpkgs.nix {
-                  inherit lib self;
-                }).nixpkgs.config;
+              withOverlays = false;
             };
           };
           checks = {
@@ -128,8 +134,27 @@
               ${pkgs.statix}/bin/statix check -c ${./statix.toml} ${./.}
               touch $out
             '';
+            nixfmt = pkgs.runCommand "nixfmt-check" { } ''
+              ${pkgs.findutils}/bin/find ${./.} -name '*.nix' -exec ${pkgs.nixfmt}/bin/nixfmt --check {} +
+              touch "$out"
+            '';
+            home-eval = pkgs.writeText "home-configurations-eval" (
+              lib.concatStringsSep "\n" (
+                lib.mapAttrsToList (
+                  name: cfg: "${name}: ${builtins.unsafeDiscardStringContext cfg.activationPackage.drvPath}"
+                ) self.homeConfigurations
+              )
+            );
+            nixos-eval = pkgs.writeText "nixos-configurations-eval" (
+              lib.concatStringsSep "\n" (
+                lib.mapAttrsToList (
+                  name: cfg:
+                  "${name}: ${builtins.unsafeDiscardStringContext cfg.config.system.build.toplevel.drvPath}"
+                ) self.nixosConfigurations
+              )
+            );
           };
-          formatter = pkgs.nixfmt;
+          formatter = pkgs.nixfmt-tree;
         };
     };
 }

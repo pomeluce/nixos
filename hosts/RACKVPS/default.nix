@@ -3,6 +3,13 @@
   imports = [ ../common.nix ];
 
   mo = {
+    profiles = {
+      dev.enable = false;
+      physical.enable = false;
+    };
+
+    agentic.enable = false;
+
     system = {
       wsl = false;
       bluetooth = false;
@@ -36,34 +43,14 @@
       boot.mode = "bios";
       boot.device = "/dev/vda";
 
-      # proxy
-      proxy.enable = false;
-      proxy.http = "";
-      proxy.https = "";
-
-      # firewall
-      firewall.trustedInterfaces = [ ];
-
       # intel, amd, nvidia, intel-nvidia, amd-nvidia
       gpu.kind = [ ];
-      gpu.intel-bus-id = "";
-      gpu.amd-bus-id = "";
-      gpu.nvidia-bus-id = "";
     };
 
     desktop.enable = false;
 
     programs = {
-      wezterm.font-size = 14;
       zsh.promptStyle = "compact";
-
-      firefox.enable = false;
-      steam.enable = false;
-      keyd.enable = false;
-      keyd.settings = { };
-
-      niri.opacity.active = "";
-      niri.opacity.inactive = "";
 
       ssh.enableHost = false;
       ssh.enableKey = false;

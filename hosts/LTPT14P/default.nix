@@ -1,8 +1,13 @@
-{ config, ... }:
+{ ... }:
 {
   imports = [ ../common.nix ];
 
   mo = {
+    profiles = {
+      dev.enable = true;
+      physical.enable = false;
+    };
+
     system = {
       wsl = true;
       bluetooth = false;
@@ -10,34 +15,16 @@
       docker = true;
       postgres = true;
 
-      # proxy
-      proxy.enable = false;
-      proxy.http = "";
-      proxy.https = "";
-
       # firewall
       firewall.trustedInterfaces = [ "loopback0" ]; # 在 WSL 2 的镜像网络模式下, 需放行 "loopback0", 否则主机 localhost 访问会被拦截
 
       # intel, amd, nvidia, intel-nvidia, amd-nvidia
       gpu.kind = [ ];
-      gpu.intel-bus-id = "";
-      gpu.amd-bus-id = "";
-      gpu.nvidia-bus-id = "";
     };
 
     desktop.enable = false;
 
     programs = {
-      wezterm.font-size = 14;
-
-      firefox.enable = false;
-      steam.enable = false;
-      keyd.enable = false;
-      keyd.settings = { };
-
-      niri.opacity.active = "";
-      niri.opacity.inactive = "";
-
       ssh.hosts = {
         "github.com" = {
           HostName = "ssh.github.com";
@@ -61,13 +48,13 @@
           IdentityFile = "~/.ssh/id_ssh";
         };
         conevps = {
-          HostName = config.sops.placeholder.VPS_CONE_IP;
-          Port = config.sops.placeholder.VPS_CONE_PORT;
+          HostNameSecret = "VPS_CONE_IP";
+          PortSecret = "VPS_CONE_PORT";
           IdentityFile = "~/.ssh/id_ssh";
         };
         rackvps = {
-          HostName = config.sops.placeholder.VPS_RACK_IP;
-          Port = config.sops.placeholder.VPS_RACK_PORT;
+          HostNameSecret = "VPS_RACK_IP";
+          PortSecret = "VPS_RACK_PORT";
           IdentityFile = "~/.ssh/id_ssh";
         };
       };

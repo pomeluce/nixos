@@ -1,6 +1,9 @@
+{ config, lib, ... }:
 {
-  services.upower = {
-    enable = true;
-    ignoreLid = true;
+  config = lib.mkIf config.mo.profiles.physical.enable {
+    services.upower = {
+      enable = true;
+      ignoreLid = true;
+    };
   };
 }

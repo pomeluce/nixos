@@ -17,15 +17,21 @@ in
     };
     uid = mkOption {
       type = types.int;
-      default = 1000;
+      default = 1024;
     };
     gid = mkOption {
       type = types.int;
-      default = 1000;
+      default = 1024;
     };
     devspace = mkOption {
       type = types.str;
       default = "/home/${mo.username}/devspace";
+    };
+
+    # --- host capability profiles ---
+    profiles = {
+      dev.enable = mkEnableOption "Development toolchains, runtimes, and devspace environment";
+      physical.enable = mkEnableOption "Physical machine hardware services (upower, fwupd, usbmuxd, hid-access, os-prober)";
     };
 
     # --- agentic tools ---
@@ -271,7 +277,7 @@ in
         };
         fps = mkOption {
           type = types.int;
-          default = 60;
+          default = 165;
         };
       };
     };
@@ -282,7 +288,6 @@ in
         type = types.enum [
           "ghostty"
           "wezterm"
-          "alacritty"
         ];
         default = "ghostty";
       };
@@ -298,16 +303,30 @@ in
         default = "segments";
       };
 
+      chromium.enable = mkOption {
+        type = types.bool;
+        default = true;
+        description = "Enable Chromium browser with managed policies";
+      };
       firefox.enable = mkEnableOption "Firefox";
       steam.enable = mkEnableOption "Steam";
       vscode.enable = mkEnableOption "VSCode Editor";
-      cli-proxy-api.enable = mkEnableOption "CliProxyAPI Service";
       keyd = {
         enable = mkEnableOption "Keyd";
+        autoStart = mkOption {
+          type = types.bool;
+          default = false;
+          description = "Start keyd automatically on boot";
+        };
         settings = mkOption {
           type = types.attrs;
           default = { };
         };
+      };
+      hyprland.monitors = mkOption {
+        type = types.listOf types.str;
+        default = [ ",preferred,auto,auto" ];
+        description = "Hyprland monitor rules";
       };
 
       git = {
@@ -336,13 +355,23 @@ in
           type = types.attrsOf (
             types.submodule {
               options = {
-                HostName = mkOption { type = types.str; };
+                HostName = mkOption {
+                  type = types.nullOr types.str;
+                  default = null;
+                };
+                HostNameSecret = mkOption {
+                  type = types.nullOr types.str;
+                  default = null;
+                  description = "SOPS secret name whose placeholder provides HostName in Home Manager.";
+                };
                 Port = mkOption {
-                  type = types.oneOf [
-                    types.port
-                    types.str
-                  ];
+                  type = types.port;
                   default = 22;
+                };
+                PortSecret = mkOption {
+                  type = types.nullOr types.str;
+                  default = null;
+                  description = "SOPS secret name whose placeholder provides Port in Home Manager.";
                 };
                 User = mkOption {
                   type = types.nullOr types.str;
@@ -393,11 +422,11 @@ in
       postgres = {
         pkg = mkOption {
           type = types.package;
-          default = pkgs.postgresql;
+          default = pkgs.postgresql_18;
         };
         upgrade-pkg = mkOption {
           type = types.package;
-          default = pkgs.postgresql;
+          default = pkgs.postgresql_18;
         };
         port = mkOption {
           type = types.int;
@@ -409,7 +438,7 @@ in
         };
         listen_addresses = mkOption {
           type = types.str;
-          default = "*";
+          default = "127.0.0.1";
         };
       };
 
@@ -417,7 +446,7 @@ in
         enable = mkEnableOption "Swaylock Lock Screen";
         font-size = mkOption {
           type = types.int;
-          default = 42;
+          default = 14;
         };
       };
 

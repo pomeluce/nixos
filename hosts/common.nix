@@ -1,6 +1,5 @@
 {
   config,
-  pkgs,
   lib,
   ...
 }:
@@ -11,12 +10,10 @@ in
 {
   mo = {
     username = lib.mkDefault "marcus";
-    uid = lib.mkDefault 1024;
-    gid = lib.mkDefault 1024;
     devspace = lib.mkDefault "/home/${username}/devspace";
 
     agentic = {
-      enable = lib.mkDefault true;
+      enable = lib.mkDefault config.mo.profiles.dev.enable;
       akmux.gui = lib.mkDefault false;
     };
 
@@ -24,29 +21,10 @@ in
       # virtualisation defaults
       virt.enable = lib.mkDefault false;
       virt.kvm-cpu-type = lib.mkDefault "intel"; # "intel" or "amd"
-      virt.kvm-gpu-ids = lib.mkDefault [
-        "10de:28e0" # Graphics
-        "10de:22be" # Audio
-      ];
 
       # boot loader defaults
       boot.mode = lib.mkDefault "efi";
       boot.device = lib.mkDefault "nodev";
-
-      # firewall defaults
-      firewall = {
-        trustedInterfaces = lib.mkDefault [
-          "tun*"
-          "Meta"
-          "virbr0"
-          "vnet0"
-        ];
-        allowedTCPPorts = lib.mkDefault [
-          80
-          443
-          7890
-        ];
-      };
 
       # user env
       session-variables = lib.mkDefault { };
@@ -60,7 +38,6 @@ in
 
       wallpaper.dir = lib.mkDefault "${devspace}/repos/wallpapers/";
       wallpaper.interval = lib.mkDefault 300;
-      wallpaper.fps = lib.mkDefault 165;
     };
 
     programs = {
@@ -76,18 +53,8 @@ in
       docker.insecure-registries = lib.mkDefault [ ];
       docker.registry-mirrors = lib.mkDefault [ ];
 
-      postgres.pkg = lib.mkDefault pkgs.postgresql_18;
-      postgres.upgrade-pkg = lib.mkDefault pkgs.postgresql_17;
-      postgres.port = lib.mkDefault 5432;
-      postgres.jit = lib.mkDefault "off";
-      postgres.listen_addresses = lib.mkDefault "*";
-
-      cli-proxy-api.enable = lib.mkDefault false;
-
       vscode.enable = lib.mkDefault false;
-
       swaylock.enable = lib.mkDefault false;
-      swaylock.font-size = lib.mkDefault 14;
 
       nvim.settings = lib.mapAttrsRecursive (_: lib.mkDefault) {
         session = {

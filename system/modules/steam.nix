@@ -5,33 +5,40 @@
   ...
 }:
 let
-  gs = pkgs.writeScriptBin "steam-gamescope-run" ''
-    set -xeuo pipefail
+  gs = pkgs.writeShellApplication {
+    name = "steam-gamescope-run";
+    runtimeInputs = [ pkgs.gamescope ];
+    # `steam` is provided at runtime by programs.steam in the system profile.
+    excludeShellChecks = [ "SC2154" ];
+    text = ''
+      set -x
 
-    gamescopeArgs=(
+      gamescopeArgs=(
         --adaptive-sync # VRR support
         --hdr-enabled
         --mangoapp # performance overlay
         --rt
         --steam
-    )
-    steamArgs=(
+      )
+      steamArgs=(
         -pipewire-dmabuf
         -tenfoot
-    )
-    mangoConfig=(
+      )
+      mangoConfig=(
         cpu_temp
         gpu_temp
         ram
         vram
-    )
-    mangoVars=(
-        MANGOHUD=1
-        MANGOHUD_CONFIG="$(IFS=,; echo "''${mangoConfig[*]}")"
-    )
-    export "''${mangoVars[@]}"
-    exec gamescope "''${gamescopeArgs[@]}" -- steam "''${steamArgs[@]}"
-  '';
+      )
+      MANGOHUD=1
+      MANGOHUD_CONFIG="$(
+        IFS=,
+        echo "''${mangoConfig[*]}"
+      )"
+      export MANGOHUD MANGOHUD_CONFIG
+      exec gamescope "''${gamescopeArgs[@]}" -- steam "''${steamArgs[@]}"
+    '';
+  };
 in
 {
   config = lib.mkIf config.mo.programs.steam.enable {

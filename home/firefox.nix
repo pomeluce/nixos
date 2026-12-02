@@ -5,9 +5,9 @@
   ...
 }:
 {
-  config = lib.mkIf config.mo.desktop.enable {
+  config = lib.mkIf (config.mo.desktop.enable && config.mo.programs.firefox.enable) {
     programs.firefox = {
-      enable = config.mo.programs.firefox.enable;
+      enable = true;
       languagePacks = [ "zh-CN" ];
       profiles.default = {
         name = "Default";

@@ -35,7 +35,7 @@ Key characteristics:
 │   ├── ssh.nix            # SSH config and SSH key activation
 │   ├── sops.nix           # Home-scoped secrets
 │   ├── devspace.nix       # Devspace directory bootstrap
-│   ├── claude/            # Claude Code and related AI tooling config
+│   ├── agentic/           # Agentic CLI tools, instructions, and shared skills
 │   ├── terminal/          # Terminal emulator modules
 │   ├── maven.nix          # Maven settings
 │   ├── jetbrains/         # JetBrains settings and local support files
@@ -47,6 +47,7 @@ Key characteristics:
 ├── nix/                   # Nix and nixpkgs configuration
 ├── overlays/              # Flake overlays
 ├── templates/             # Flake templates
+│   ├── ppt-master/        # Python environment for the ppt-master agent skill
 │   └── python/            # Python 3.12 + uv + ruff template
 ├── lib/                   # Local helper functions
 ├── secrets/               # Encrypted sops-nix YAML files
@@ -76,9 +77,14 @@ The flake also exposes:
 
 - `templates` from `templates/default.nix`.
 - `overlays` from `overlays/default.nix`.
+- `checks.chromium-profile` for Chromium profile preference wrapper tests.
+- `checks.niri-layout-init` for Niri initial display-layout migration tests.
 - `checks.deadnix` for dead code detection.
-- `checks.niri-layout-init` for display-layout migration checks.
-- `formatter = pkgs.nixfmt`.
+- `checks.statix` for Nix lint checks (`statix.toml`).
+- `checks.nixfmt` for Nix formatting verification.
+- `checks.home-eval` for evaluating all `homeConfigurations` outputs.
+- `checks.nixos-eval` for evaluating all `nixosConfigurations` toplevel derivations.
+- `formatter = pkgs.nixfmt-tree`.
 
 ## Hosts
 
@@ -149,16 +155,17 @@ Project-specific configuration is centralized under the `mo` option namespace in
 Main groups:
 
 - `mo.username`, `mo.uid`, `mo.gid`, `mo.devspace` — base user and workspace settings.
+- `mo.profiles` — capability profile switches (`dev.enable`, `physical.enable`) separating workstation/dev hosts from headless servers and WSL.
 - `mo.system` — system services, proxy settings, boot mode, GPU/virtualization options, and extra session variables/paths.
 - `mo.desktop` — desktop enablement, window manager selection, display manager, scaling, cursor/icon themes, and wallpaper settings.
-- `mo.programs` — program-level settings for terminal, git, SSH, Docker, PostgreSQL, Niri, Neovim, and related tools.
+- `mo.programs` — program-level settings for terminal, browsers (`chromium`, `firefox`), git, SSH, Docker, PostgreSQL, Niri, Neovim, and related tools.
 - `mo.userPackages` — host-specific user package list.
 
 SSH-related options include:
 
 - `mo.programs.ssh.enableHost` — controls generation of `~/.ssh/config` from declared hosts.
 - `mo.programs.ssh.enableKey` — controls SSH key activation into `~/.ssh`.
-- `mo.programs.ssh.hosts` — declarative SSH host entries.
+- `mo.programs.ssh.hosts` — declarative SSH host entries (`HostName`/`HostNameSecret`, `Port`/`PortSecret`, `User`, `IdentityFile`).
 - `mo.programs.ssh.ports` — SSH ports used by firewall/service modules.
 
 ### Desktop selection
@@ -169,9 +176,9 @@ Niri and Hyprland may both be enabled through `mo.desktop.wm.*`, allowing select
 
 ### Niri display layouts
 
-Niri display layouts are managed interactively with **Displays** (`wdisplays`, also available through `Mod+P`). Apply a layout to save it in the writable `~/.config/kanshi/config`; kanshi restores the matching profile on login and monitor hotplug. Rebuilds preserve this file instead of declaring output modes and positions through `mo.programs.niri.output`.
+Niri display layouts are managed interactively with **Niri Display Settings** (`niri-display-settings`, also bound to `Mod+P`). Changes are saved into the writable `~/.config/niri/output.kdl`, which `config.kdl` includes as an optional file so rebuilds preserve user-adjusted monitor layouts.
 
-The first Home Manager activation captures the running Niri layout before replacing its configuration. Run that initial activation from the current Niri session to preserve its resolution, refresh rate, scale, and positions. New monitor combinations use Niri's defaults for newly connected displays; existing connected displays keep their current settings until adjusted.
+On initial Home Manager activation, `niri-initialize-layout --ensure` captures the active Niri output layout into `~/.config/niri/output.kdl` (or creates a placeholder comment if no Niri session is running) without overwriting an existing file. Run that initial activation from the running Niri session to migrate existing monitor resolution, refresh rate, scale, and positions automatically.
 
 ### Neovim overrides
 
@@ -309,6 +316,7 @@ stored by a search provider in an online account.
 | `system/services/mihomo.nix`    | Proxy service configuration.         |
 | `system/services/wallpaper.nix` | Wallpaper service integration.       |
 | `system/services/firewall.nix`  | Firewall settings.                   |
+| `system/services/nginx.nix`     | Nginx reverse proxy and TLS vhosts.  |
 
 ## Home Modules
 
@@ -346,7 +354,7 @@ stored by a search provider in an online account.
 
 | Module               | Purpose                                           |
 | -------------------- | ------------------------------------------------- |
-| `home/claude/`       | Claude Code and related AI tooling configuration. |
+| `home/agentic/`      | Agentic CLI tools, shared instructions & skills.  |
 | `home/sops.nix`      | Home-scoped sops-nix secrets.                     |
 | `home/ssh.nix`       | SSH config generation and SSH key activation.     |
 | `home/devspace.nix`  | Creates the devspace directory layout.            |
@@ -358,16 +366,18 @@ This repository uses [sops-nix](https://github.com/Mic92/sops-nix) with age reci
 
 Secrets are split by category under `secrets/`:
 
-| File                    | Purpose                          |
-| ----------------------- | -------------------------------- |
-| `secrets/home.yaml`     | Home Manager scoped secrets.     |
-| `secrets/ssh.yaml`      | SSH private/public key material. |
-| `secrets/ai.yaml`       | AI/API provider keys.            |
-| `secrets/vps.yaml`      | VPS connection values.           |
-| `secrets/system.yaml`   | System-level secrets.            |
-| `secrets/postgres.yaml` | PostgreSQL secrets.              |
+| File                    | Purpose                              | Recipients                  |
+| ----------------------- | ------------------------------------ | --------------------------- |
+| `secrets/home.yaml`     | Home Manager scoped secrets.         | `LTB16P`, `LTPT14P`         |
+| `secrets/ssh.yaml`      | SSH private/public key material.     | `LTB16P`, `LTPT14P`         |
+| `secrets/ai.yaml`       | AI/API provider keys.                | `LTB16P`, `LTPT14P`         |
+| `secrets/google.yaml`   | Google API / OAuth for Chromium.     | `LTB16P`, `LTPT14P`         |
+| `secrets/vps.yaml`      | VPS connection values.               | `LTB16P`, `LTPT14P`         |
+| `secrets/ssl.yaml`      | Cloudflare Origin TLS cert and key.  | `LTB16P`, `RACKVPS`         |
+| `secrets/system.yaml`   | System-level secrets.                | `LTB16P`, `RACKVPS`, `LTPT14P` |
+| `secrets/postgres.yaml` | PostgreSQL secrets.                  | `LTB16P`, `RACKVPS`, `LTPT14P` |
 
-`.sops.yaml` matches `secrets/*.yaml`, so new encrypted YAML files under `secrets/` use the configured age recipients automatically.
+`.sops.yaml` applies host-scoped creation rules under `secrets/`, isolating workstation-only credentials (`home`, `ssh`, `ai`, `google`, `vps`) from the public `RACKVPS` server.
 
 ### Add a new machine or age recipient
 
@@ -518,9 +528,10 @@ cd my-project
 nix develop
 ```
 
-| Template | Description                                     |
-| -------- | ----------------------------------------------- |
-| `python` | Python 3.12 development shell with uv and ruff. |
+| Template     | Description                                              |
+| ------------ | -------------------------------------------------------- |
+| `ppt-master` | Python environment for the `ppt-master` agent skill.     |
+| `python`     | Python 3.12 development shell with uv and ruff.          |
 
 ## Adding a New Host
 

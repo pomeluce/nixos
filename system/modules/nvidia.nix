@@ -11,7 +11,7 @@ in
 {
   config = lib.mkIf isNvidia {
     environment.systemPackages = with pkgs; [
-      nvtopPackages.full
+      nvtop
     ];
 
     boot.extraModprobeConfig = ''

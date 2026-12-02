@@ -32,7 +32,7 @@ let
   '') googleSecrets;
 in
 {
-  config = lib.mkIf config.mo.desktop.enable {
+  config = lib.mkIf (config.mo.desktop.enable && config.mo.programs.chromium.enable) {
     environment.systemPackages = [
       (pkgs.symlinkJoin {
         name = "chromium-managed-${browser.version}";

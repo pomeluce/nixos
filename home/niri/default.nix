@@ -156,7 +156,7 @@ in
         Mod+V hotkey-overlay-title="Open Clipboard History: noctalia" { spawn-sh "noctalia msg panel-toggle clipboard"; }
         // Mod+D hotkey-overlay-title="Open Desktop Dock: akirds" { spawn-sh "akirds -t dock"; }
         Mod+F11 hotkey-overlay-title="Open PowerMenu Panel: noctalia" { spawn-sh "noctalia msg panel-toggle session"; }
-        Mod+Return hotkey-overlay-title="Open a Terminal: ghostty" { spawn "ghostty"; }
+        Mod+Return hotkey-overlay-title="Open a Terminal: ${mo.programs.terminal}" { spawn "${mo.programs.terminal}"; }
         Mod+P hotkey-overlay-title="Display Settings: niri-display-settings" { spawn "niri-display-settings"; }
         Mod+Shift+R hotkey-overlay-title="Restart Desktop Shell: noctalia" { spawn-sh "pkill noctalia; noctalia"; }
         Mod+Alt+S hotkey-overlay-title="Open Noctalia Shell Settings: noctalia" { spawn-sh "noctalia msg settings-toggle"; }

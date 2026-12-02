@@ -28,25 +28,27 @@ let
   };
 in
 {
-  config = lib.mkIf mo.desktop.enable {
-    # Enable the X11 windowing system.
-    services = {
-      xserver = {
-        enable = true;
-        excludePackages = with pkgs; [ xterm ];
-        desktopManager = {
-          xterm.enable = false;
+  config = lib.mkIf mo.desktop.enable (
+    lib.mkMerge [
+      {
+        # Enable the X11 windowing system.
+        services.xserver = {
+          enable = true;
+          excludePackages = with pkgs; [ xterm ];
+          desktopManager = {
+            xterm.enable = false;
+          };
+          displayManager = {
+            startx.enable = true;
+          };
+          # Configure keymap in X11
+          xkb.layout = "us";
         };
-        displayManager = {
-          startx.enable = true;
-        };
-        # Configure keymap in X11
-        xkb.layout = "us";
-      };
+      }
 
-      displayManager = {
-        sddm = {
-          enable = mo.desktop.dm.sddm;
+      (lib.mkIf mo.desktop.dm.sddm {
+        services.displayManager.sddm = {
+          enable = true;
           wayland.enable = true;
           enableHidpi = true;
           package = pkgs.kdePackages.sddm;
@@ -60,9 +62,9 @@ in
             };
           };
         };
-      };
-    };
 
-    environment.systemPackages = [ silent ];
-  };
+        environment.systemPackages = [ silent ];
+      })
+    ]
+  );
 }

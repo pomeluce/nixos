@@ -38,7 +38,7 @@
           "alt+tab=next_tab"
 
           # splits
-          "ctrl+alt+\=new_split:right"
+          "ctrl+alt+\\=new_split:right"
           "ctrl+alt+/=new_split:down"
           "ctrl+alt+arrow_down=resize_split:down,12"
           "ctrl+alt+arrow_left=resize_split:left,12"

@@ -1,16 +1,27 @@
-{ config, ... }:
+{ config, lib, ... }:
+let
+  mo = config.mo;
+in
 {
   # Dbus
   services.dbus.enable = true;
   # Enable touchpad support (enabled default in most desktopManager).
-  services.libinput.enable = true;
-  # Enable the OpenSSH daemon.
-  services.openssh.enable = true;
-  services.openssh.ports = config.mo.programs.ssh.ports;
+  services.libinput.enable = mo.desktop.enable;
+  # Enable the OpenSSH daemon with hardened defaults.
+  services.openssh = {
+    enable = true;
+    ports = mo.programs.ssh.ports;
+    settings = {
+      PasswordAuthentication = lib.mkDefault false;
+      KbdInteractiveAuthentication = lib.mkDefault false;
+      PermitRootLogin = lib.mkDefault "no";
+      X11Forwarding = lib.mkDefault false;
+    };
+  };
   # rtkit
-  security.rtkit.enable = true;
+  security.rtkit.enable = mo.desktop.enable;
   # usbmuxd
-  services.usbmuxd.enable = true;
+  services.usbmuxd.enable = mo.profiles.physical.enable;
   # fwupd
-  services.fwupd.enable = true;
+  services.fwupd.enable = mo.profiles.physical.enable;
 }

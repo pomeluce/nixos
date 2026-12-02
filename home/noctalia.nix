@@ -3,7 +3,7 @@ let
   mo = config.mo;
 in
 {
-  config = lib.mkIf config.mo.desktop.enable {
+  config = lib.mkIf (mo.desktop.enable && (mo.desktop.wm.niri || mo.desktop.wm.hyprland)) {
     programs.noctalia = {
       enable = true;
       settings = {
@@ -219,7 +219,7 @@ in
           enabled = true;
           automation = {
             enabled = true;
-            interval_seconds = 300;
+            interval_seconds = mo.desktop.wallpaper.interval;
             order = "alphabetical";
           };
         };

@@ -6,6 +6,14 @@
 }:
 {
   config = lib.mkIf config.mo.system.mihomo {
+    networking.firewall = {
+      allowedTCPPorts = [ 7890 ];
+      trustedInterfaces = [
+        "tun*"
+        "Meta"
+      ];
+    };
+
     services.mihomo = {
       enable = true;
       tunMode = true;
@@ -322,7 +330,7 @@
           type: url-test
           use:
           - flower
-          filter: "(?i)德|ge|germany"
+          filter: "(?i)德|de|germany"
         - name: Russia
           type: url-test
           use:
@@ -342,12 +350,12 @@
           type: url-test
           use:
           - flower
-          filter: "(?i)荷|cl|netherlands"
+          filter: "(?i)荷|nl|netherlands"
         - name: France
           type: url-test
           use:
           - flower
-          filter: "(?i)法|france|france"
+          filter: "(?i)法|fr|france"
         - name: Singapore
           type: url-test
           use:

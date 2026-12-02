@@ -1,8 +1,10 @@
-{ ... }:
+{ config, lib, ... }:
 {
   # OpenGL
-  hardware.graphics = {
-    enable = true;
-    enable32Bit = true;
+  config = lib.mkIf config.mo.desktop.enable {
+    hardware.graphics = {
+      enable = true;
+      enable32Bit = true;
+    };
   };
 }

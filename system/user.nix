@@ -1,4 +1,9 @@
-{ config, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   mo = config.mo;
   name = mo.username;
@@ -17,17 +22,18 @@ in
     uid = mo.uid;
     group = name;
     extraGroups = [
-      "networkmanager"
       "wheel"
-      "video"
+    ] # Enable 'sudo' for the user.
+    ++ lib.optionals (!mo.system.wsl) [ "networkmanager" ]
+    ++ lib.optionals mo.desktop.enable [ "video" ]
+    ++ lib.optionals mo.system.virt.enable [
       "libvirtd"
       "kvm"
-      "docker"
-    ]; # Enable 'sudo' for the user.
+    ];
     shell = pkgs.zsh;
   };
 
-  system.activationScripts.userAvatar = ''
+  system.activationScripts.userAvatar = lib.mkIf mo.desktop.enable ''
     install -Dm644 ${avatarSrc} /var/lib/AccountsService/icons/${name}
   '';
 }

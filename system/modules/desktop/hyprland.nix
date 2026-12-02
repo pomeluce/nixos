@@ -1,7 +1,6 @@
 {
   config,
   lib,
-  pkgs,
   ...
 }:
 let
@@ -9,31 +8,10 @@ let
 in
 {
   config = lib.mkIf (mo.desktop.enable && mo.desktop.wm.hyprland) {
-    environment.systemPackages = with pkgs; [
-      # morewaita-icon-theme
-      # adwaita-icon-theme
-      # whitesur-gtk-theme
-      # bibata-cursors
-      loupe
-      nautilus
-      nautilus-python
-      nautilus-open-any-terminal
-      celluloid
-      # gnome-control-center
-      gnome-calendar
-      gnome-calculator
-      gsettings-desktop-schemas
-      wl-clipboard
-      xrdb
-      fprintd
-      screenshot
-    ];
-    environment.pathsToLink = [
-      "/share/nautilus-python/extensions"
-    ];
-    environment.sessionVariables = {
-      FILE_MANAGER = "nautilus";
-      NAUTILUS_4_EXTENSION_DIR = lib.mkDefault "${pkgs.nautilus-python}/lib/nautilus/extensions-4";
+    programs.hyprland = {
+      enable = true;
+      withUWSM = true;
+      xwayland.enable = true;
     };
   };
 }

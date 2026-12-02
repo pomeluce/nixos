@@ -3,6 +3,6 @@
     enable = true;
     frequency = "daily";
     timestamp = "-7 days";
-    store.cleanup = true;
+    store.cleanup = false;
   };
 }

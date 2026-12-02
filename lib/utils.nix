@@ -1,6 +1,3 @@
-{
-  lib ? import <nixpkgs/lib>,
-}:
 let
   stripTrailingZeros =
     str:
@@ -35,18 +32,4 @@ in
       hasDot = builtins.match ".*\\..*" s != null;
     in
     if isSci || !hasDot then s else stripTrailingZeros s;
-
-  # 简化 mkMerge 使用
-  mkIfMerge = condition: configs: lib.mkIf condition (lib.mkMerge configs);
-
-  # 带默认值的 enable option
-  mkEnableOptionWithDefault =
-    default: description:
-    lib.mkOption {
-      type = lib.types.bool;
-      inherit default description;
-    };
-
-  # 合并多个 attr set
-  mergeAttrs = lib.foldl' (acc: x: acc // x) { };
 }

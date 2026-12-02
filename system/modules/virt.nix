@@ -6,6 +6,88 @@
 }:
 let
   mo = config.mo;
+  gpuLookup =
+    if mo.system.virt.kvm-gpu-ids != [ ] then
+      lib.concatMapStringsSep "\n" (
+        id: "    lspci -Dnn -d ${lib.escapeShellArg id} 2>/dev/null || true"
+      ) mo.system.virt.kvm-gpu-ids
+    else
+      "    lspci -Dnn 2>/dev/null | grep -i 'NVIDIA' || true";
+
+  kvmGpuHook = pkgs.writeShellApplication {
+    name = "kvm-gpu-hook";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.gawk
+      pkgs.gnugrep
+      pkgs.kmod
+      pkgs.pciutils
+      pkgs.psmisc
+      pkgs.util-linux
+    ];
+    text = ''
+      ACTION="''${2:-}"
+      case "$ACTION" in
+      prepare | release) ;;
+      *) exit 0 ;;
+      esac
+
+      # Only unbind host GPU drivers for guests that attach a PCI hostdev.
+      XML="$(cat || true)"
+      if ! printf '%s' "$XML" | grep -q '<hostdev[^>]*type=.pci.'; then
+        exit 0
+      fi
+
+      mapfile -t DEV_LIST < <({
+      ${gpuLookup}
+      } | awk '{print $1}' | sort -u)
+
+      if [ ''${#DEV_LIST[@]} -eq 0 ]; then
+        exit 0
+      fi
+
+      log() { logger -t kvm-gpu-hook "$*"; }
+
+      to_vfio() {
+        log "prepare: switching to vfio-pci for: ''${DEV_LIST[*]}"
+        fuser -k -9 /dev/nvidia* >/dev/null 2>&1 || true
+        sleep 1
+        modprobe -r nvidia_drm nvidia_modeset nvidia_uvm nvidia 2>/dev/null || true
+        for d in "''${DEV_LIST[@]}"; do
+          if [ -L "/sys/bus/pci/devices/$d/driver" ]; then
+            drv="$(basename "$(readlink -f "/sys/bus/pci/devices/$d/driver")")"
+            if [ -n "$drv" ]; then
+              printf '%s\n' "$d" >"/sys/bus/pci/drivers/$drv/unbind" 2>/dev/null || true
+            fi
+          fi
+        done
+        modprobe vfio-pci 2>/dev/null || true
+        for d in "''${DEV_LIST[@]}"; do
+          printf '%s\n' "vfio-pci" >"/sys/bus/pci/devices/$d/driver_override" 2>/dev/null || true
+          printf '%s\n' "$d" >"/sys/bus/pci/drivers_probe" 2>/dev/null || true
+        done
+        sleep 1
+        log "prepare done"
+      }
+
+      to_nvidia() {
+        log "release: restoring default drivers for: ''${DEV_LIST[*]}"
+        for d in "''${DEV_LIST[@]}"; do
+          printf '%s\n' "$d" >"/sys/bus/pci/drivers/vfio-pci/unbind" 2>/dev/null || true
+          printf '\n' >"/sys/bus/pci/devices/$d/driver_override" 2>/dev/null || true
+          printf '%s\n' "$d" >"/sys/bus/pci/drivers_probe" 2>/dev/null || true
+        done
+        modprobe nvidia 2>/dev/null || true
+        modprobe snd_hda_intel 2>/dev/null || true
+        log "release done"
+      }
+
+      case "$ACTION" in
+      prepare) to_vfio ;;
+      release) to_nvidia ;;
+      esac
+    '';
+  };
 in
 {
   /*
@@ -19,10 +101,15 @@ in
   */
 
   config = lib.mkIf mo.system.virt.enable {
-    # intel iommu enabled
+    networking.firewall.trustedInterfaces = [
+      "virbr0"
+      "vnet0"
+    ];
+
+    # iommu enabled
     boot = {
       kernelParams = [
-        "intel_iommu=on"
+        "${mo.system.virt.kvm-cpu-type}_iommu=on"
         "video=efifb:off"
       ];
       extraModprobeConfig = ''
@@ -60,65 +147,6 @@ in
 
     # libvirt QEMU hook: VM 启动前将 NVIDIA GPU 切换给 vfio-pci,
     # VM 关闭后切回 nvidia 驱动 (热切换). 详见 docs/passthrough.md
-    environment.etc."libvirt/hooks/qemu" = {
-      mode = "0755";
-      text = ''
-        #!/bin/sh
-        # libvirt QEMU hook: NVIDIA GPU 热切换 (nvidia <-> vfio-pci)
-        set -u
-        GUEST="$1"
-        ACTION="$2"
-
-        # 动态查找所有 NVIDIA PCI 设备 (VGA + Audio 等)
-        DEVS=$(lspci -Dnn 2>/dev/null | grep -i 'NVIDIA' | awk '{print $1}')
-        [ -z "$DEVS" ] && exit 0
-
-        log() { logger -t kvm-gpu-hook "$*"; }
-
-        to_vfio() {
-          log "prepare: switching to vfio-pci for: $DEVS"
-          # 杀掉占用 nvidia 设备的进程 (niri 已 ignore-drm-device, 一般无残留)
-          fuser -k -9 /dev/nvidia* 2>/dev/null || true
-          sleep 1
-          # 卸载 nvidia 内核模块
-          modprobe -r nvidia_drm nvidia_modeset nvidia_uvm nvidia 2>/dev/null || true
-          # 解绑当前驱动
-          for d in $DEVS; do
-            drv=$(basename "$(readlink -f /sys/bus/pci/devices/$d/driver)" 2>/dev/null || true)
-            if [ -n "$drv" ]; then
-              echo "$d" > /sys/bus/pci/drivers/$drv/unbind 2>/dev/null || true
-            fi
-          done
-          # vfio-pci 接管 (driver_override + drivers_probe)
-          modprobe vfio-pci 2>/dev/null || true
-          for d in $DEVS; do
-            echo "vfio-pci" > /sys/bus/pci/devices/$d/driver_override 2>/dev/null || true
-            echo "$d" > /sys/bus/pci/drivers_probe 2>/dev/null || true
-          done
-          sleep 1
-          log "prepare done"
-        }
-
-        to_nvidia() {
-          log "release: restoring default drivers for: $DEVS"
-          for d in $DEVS; do
-            echo "$d" > /sys/bus/pci/drivers/vfio-pci/unbind 2>/dev/null || true
-            # 清除 driver_override, 让默认驱动 (nvidia / snd_hda_intel) 重新绑定
-            echo "" > /sys/bus/pci/devices/$d/driver_override 2>/dev/null || true
-            echo "$d" > /sys/bus/pci/drivers_probe 2>/dev/null || true
-          done
-          # 确保 nvidia 模块加载
-          modprobe nvidia 2>/dev/null || true
-          modprobe snd_hda_intel 2>/dev/null || true
-          log "release done"
-        }
-
-        case "$ACTION" in
-          prepare) to_vfio ;;
-          release) to_nvidia ;;
-        esac
-        exit 0
-      '';
-    };
+    environment.etc."libvirt/hooks/qemu".source = lib.getExe kvmGpuHook;
   };
 }

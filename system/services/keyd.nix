@@ -13,6 +13,7 @@ in
         };
       };
     };
-    systemd.services.keyd.wantedBy = lib.mkForce [ ];
+    # Do not auto-start keyd on boot unless explicitly enabled; invoke manually when needed.
+    systemd.services.keyd.wantedBy = lib.mkIf (!mo.programs.keyd.autoStart) (lib.mkForce [ ]);
   };
 }

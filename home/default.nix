@@ -11,7 +11,7 @@ in
 
   imports = [
     ./agentic
-    ./cpa
+    ./devspace.nix
     ./direnv.nix
     ./fastfetch.nix
     ./gc.nix
@@ -26,7 +26,6 @@ in
     ./zsh.nix
 
     # 桌面环境相关模块
-    ./devspace.nix
     ./fcitx5
     ./firefox.nix
     ./fonts.nix
@@ -50,14 +49,15 @@ in
 
     sessionVariables = lib.mkMerge [
       {
-        BROWSER = "firefox";
-        TERMINAL = mo.programs.terminal;
-
         # locale
         LANG = "zh_CN.UTF-8";
         LC_ALL = "zh_CN.UTF-8";
         LANGUAGE = "zh_CN.UTF-8";
       }
+      (lib.mkIf mo.desktop.enable {
+        BROWSER = "firefox";
+        TERMINAL = mo.programs.terminal;
+      })
       (lib.mkIf (mo.desktop.enable && (mo.desktop.wm.hyprland || mo.desktop.wm.niri)) {
         # input method: fcitx
         XMODIFIERS = "@im=fcitx";
@@ -85,35 +85,35 @@ in
       })
       (mo.system.session-variables or { })
     ];
-
-    enableNixpkgsReleaseCheck = false;
   };
 
-  xdg.configFile."gtk-3.0/bookmarks".text =
-    let
-      dev = mo.devspace;
-    in
-    ''
-      file:/// root
-      file://${dev}/repos repos
-      file://${dev}/code code
-      file://${dev}/var var
-      file://${dev}/repos/wallpapers swp
-    '';
+  xdg = lib.mkIf mo.desktop.enable {
+    configFile."gtk-3.0/bookmarks".text =
+      let
+        dev = mo.devspace;
+      in
+      ''
+        file:/// root
+        file://${dev}/repos repos
+        file://${dev}/code code
+        file://${dev}/var var
+        file://${dev}/repos/wallpapers swp
+      '';
 
-  xdg.userDirs = {
-    enable = true;
-    createDirectories = true;
-    setSessionVariables = true;
-    desktop = "${config.home.homeDirectory}/desktop";
-    documents = "${config.home.homeDirectory}/documents";
-    download = "${config.home.homeDirectory}/downloads";
-    music = "${config.home.homeDirectory}/music";
-    publicShare = "${config.home.homeDirectory}/public";
-    pictures = "${config.home.homeDirectory}/pictures";
-    templates = "${config.home.homeDirectory}/template";
-    videos = "${config.home.homeDirectory}/videos";
-    projects = null;
+    userDirs = {
+      enable = true;
+      createDirectories = true;
+      setSessionVariables = true;
+      desktop = "${config.home.homeDirectory}/desktop";
+      documents = "${config.home.homeDirectory}/documents";
+      download = "${config.home.homeDirectory}/downloads";
+      music = "${config.home.homeDirectory}/music";
+      publicShare = "${config.home.homeDirectory}/public";
+      pictures = "${config.home.homeDirectory}/pictures";
+      templates = "${config.home.homeDirectory}/template";
+      videos = "${config.home.homeDirectory}/videos";
+      projects = null;
+    };
   };
 
   # Let Home Manager install and manage itself.

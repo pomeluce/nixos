@@ -6,6 +6,8 @@
 }:
 {
   config = lib.mkIf config.mo.desktop.enable {
+    fonts.fontconfig.enable = true;
+
     home.packages = with pkgs; [
       # windows fonts
       corefonts
@@ -37,7 +39,7 @@
       <!DOCTYPE fontconfig SYSTEM 'urn:fontconfig:fonts.dtd'>
       <fontconfig>
 
-      # 设置无衬线字体
+      <!-- 设置无衬线字体 -->
        <match>
         <test name="family">
          <string>sans-serif</string>
@@ -50,7 +52,7 @@
         </edit>
        </match>
 
-      # 设置衬线字体
+      <!-- 设置衬线字体 -->
        <match>
         <test name="family">
          <string>serif</string>
@@ -62,7 +64,7 @@
         </edit>
        </match>
 
-      # 设置等宽字体
+      <!-- 设置等宽字体 -->
        <match>
         <test name="family">
          <string>monospace</string>
@@ -74,7 +76,7 @@
         </edit>
        </match>
 
-      # 防止网站使用苹果的emoji来渲染正常的字体
+      <!-- 防止网站使用苹果的emoji来渲染正常的字体 -->
        <match>
         <test name="family">
          <string>BlinkMacSystemFont</string>
@@ -88,8 +90,8 @@
        </match>
 
 
-      # 有一些网站会指定某些本地字体, 如 Google 和 GitHub 会指名使用 Liberation 系列字体.
-      # 而我们想让网站都用我们自己定义好的字体. 如下的代码可以实现这个目标.
+      <!-- 有一些网站会指定某些本地字体, 如 Google 和 GitHub 会指名使用 Liberation 系列字体.
+           而我们想让网站都用我们自己定义好的字体. 如下的代码可以实现这个目标. -->
 
       <!-- 替换某些 无衬线字体 为你的自定义字体或通用族 -->
        <match target="pattern">

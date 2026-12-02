@@ -13,7 +13,7 @@ in
         };
         init.defaultBranch = "${mo.programs.git.branch}";
       }
-      (lib.mkIf (mo.system.proxy.enable == true) {
+      (lib.mkIf mo.system.proxy.enable {
         http.proxy = "${mo.system.proxy.http}";
         https.proxy = "${mo.system.proxy.https}";
       })

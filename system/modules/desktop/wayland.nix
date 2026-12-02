@@ -11,6 +11,30 @@ in
   config = lib.mkIf (config.mo.desktop.enable && isWayland) {
     programs.kdeconnect.enable = true;
 
+    environment.systemPackages = with pkgs; [
+      loupe
+      nautilus
+      nautilus-python
+      nautilus-open-any-terminal
+      celluloid
+      gnome-calendar
+      gnome-calculator
+      gsettings-desktop-schemas
+      wl-clipboard
+      xrdb
+      fprintd
+      screenshot
+    ];
+
+    environment.pathsToLink = [
+      "/share/nautilus-python/extensions"
+    ];
+
+    environment.sessionVariables = {
+      FILE_MANAGER = "nautilus";
+      NAUTILUS_4_EXTENSION_DIR = lib.mkDefault "${pkgs.nautilus-python}/lib/nautilus/extensions-4";
+    };
+
     services.logind.settings.Login = {
       HandlePowerKey = "ignore";
       HandleLidSwitch = "suspend";
@@ -22,27 +46,10 @@ in
       pam.services.swaylock = { };
     };
 
-    systemd = {
-      user.services.polkit-gnome-authentication-agent-1 = {
-        description = "polkit-gnome-authentication-agent-1";
-        wantedBy = [ "graphical-session.target" ];
-        wants = [ "graphical-session.target" ];
-        after = [ "graphical-session.target" ];
-        serviceConfig = {
-          Type = "simple";
-          ExecStart = "${pkgs.polkit_gnome}/libexec/polkit-gnome-authentication-agent-1";
-          Restart = "on-failure";
-          RestartSec = 1;
-          TimeoutStopSec = 10;
-        };
-      };
-    };
-
     services = {
       gvfs.enable = true;
       devmon.enable = true;
       udisks2.enable = true;
-      upower.enable = true;
       power-profiles-daemon.enable = true;
       accounts-daemon.enable = true;
       gnome = {

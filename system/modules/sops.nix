@@ -5,6 +5,7 @@
 }:
 let
   mo = config.mo;
+  chromiumEnabled = mo.desktop.enable && mo.programs.chromium.enable;
 in
 {
   sops = {
@@ -18,7 +19,7 @@ in
       mode = "0400";
       owner = config.users.users."${mo.username}".name;
     };
-    secrets.MIHOMO_PROVIDER = { };
+    secrets.MIHOMO_PROVIDER = lib.mkIf mo.system.mihomo { };
     secrets.PG_INITIAL = lib.mkIf mo.system.postgres {
       sopsFile = ../../secrets/postgres.yaml;
       mode = "0400";
@@ -34,17 +35,17 @@ in
       owner = config.users.users.nginx.name;
     };
 
-    secrets.GOOGLE_API_KEY = lib.mkIf mo.desktop.enable {
+    secrets.GOOGLE_API_KEY = lib.mkIf chromiumEnabled {
       sopsFile = ../../secrets/google.yaml;
       mode = "0400";
       owner = config.users.users."${mo.username}".name;
     };
-    secrets.GOOGLE_DEFAULT_CLIENT_ID = lib.mkIf mo.desktop.enable {
+    secrets.GOOGLE_DEFAULT_CLIENT_ID = lib.mkIf chromiumEnabled {
       sopsFile = ../../secrets/google.yaml;
       mode = "0400";
       owner = config.users.users."${mo.username}".name;
     };
-    secrets.GOOGLE_DEFAULT_CLIENT_SECRET = lib.mkIf mo.desktop.enable {
+    secrets.GOOGLE_DEFAULT_CLIENT_SECRET = lib.mkIf chromiumEnabled {
       sopsFile = ../../secrets/google.yaml;
       mode = "0400";
       owner = config.users.users."${mo.username}".name;

@@ -1,7 +1,6 @@
 {
   config,
   lib,
-  pkgs,
   ...
 }:
 let
@@ -19,58 +18,33 @@ in
 
       settings = {
         # 显示器配置
-        monitor = [ "eDP-1,3200x2000@165,0x0,1" ];
+        monitor = mo.programs.hyprland.monitors;
         # 自动启动配置
         exec-once = [
-          "akirds" # 状态栏
-          "echo 'Xft.dpi: ${toString (builtins.floor (96 * mo.desktop.scaling.gtk))}' | xrdb -merge" # 设置 xwayland 应用 dpi
+          "noctalia" # 桌面 Shell
+          "echo 'Xft.dpi: ${toString (builtins.floor (96 * mo.desktop.scaling.xwayland))}' | xrdb -merge" # 设置 xwayland 应用 dpi
           "xsettingsd"
           "wl-paste --watch cliphist store" # 剪切板
         ]
-        ++ lib.optionals (mo.desktop.wallpaper.enable == true) [
+        ++ lib.optionals mo.desktop.wallpaper.enable [
           "wallpaper-daemon" # 壁纸
         ];
 
         env = [
-          "XMODIFIERS,@im=fcitx"
-          "QT_IM_MODULE,fcitx"
-          "SDL_IM_MODULE,fcitx"
-
-          # 禁用 QT 应用程序上的窗口装饰
-          "QT_WAYLAND_DISABLE_WINDOWDECORATION,1"
-
-          # 自动缩放 QT 程序
-          "QT_AUTO_SCREEN_SCALE_FACTOR,1"
-          "QT_ENABLE_HIGHDPI_SCALING,1"
-          # 按照屏幕缩放比例设置 QT 程序的 DPI
-          "QT_SCREEN_SCALE_FACTORS,${pkgs.lib.utils.floatToString mo.desktop.scaling.qt}"
-
-          # wayland 运行 QT 和 GTK (wayland 不可用时使用 xcb<x11>)
-          "QT_QPA_PLATFORM,wayland;xcb"
-          "GDK_BACKEND,wayland,x11,*"
-          # wayland 运行 clutter
-          "CLUTTER_BACKEND,wayland"
-
           # 光标主题
           "HYPRCURSOR_THEME,${cursorName}"
           "HYPRCURSOR_SIZE,${toString cursorSize}"
-
-          # 语言环境
-          "LANG,zh_CN.UTF-8"
-          "LC_ALL,zh_CN.UTF-8"
-          "LANGUAGE,zh_CN.UTF-8"
         ];
 
         bind = [
           "SUPER, B, exec, firefox"
           "SUPER, E, exec, pkill nautilus; nautilus"
-          "SUPER, R, exec, akirds eval launcher app"
-          "SUPER, V, exec, akirds eval launcher clipboard"
-          "SUPER, D, exec, akirds -t dock"
-          "SUPER, F11, exec, akirds -t powermenu"
-          "SUPER, Return, exec, ghostty"
-          "SUPER SHIFT, R, exec, akirds -q; akirds"
-          "SUPER ALT, L, exec, swaylock -eF"
+          "SUPER, R, exec, noctalia msg panel-toggle launcher"
+          "SUPER, V, exec, noctalia msg panel-toggle clipboard"
+          "SUPER, F11, exec, noctalia msg panel-toggle session"
+          "SUPER, Return, exec, ${mo.programs.terminal}"
+          "SUPER SHIFT, R, exec, pkill noctalia; noctalia"
+          "SUPER ALT, L, exec, noctalia msg session lock"
 
           ",F1, exec, screenshot"
           "SHIFT, F1, exec, screenshot --full"
@@ -85,8 +59,8 @@ in
 
           "SUPER, Space, cyclenext,"
           # "SUPER SHIFT, Space, cyclenext, prev"
-          "SUPER SHFIT, Space, togglefloating,"
-          "SUPER SHFIT, Space, centerwindow,"
+          "SUPER SHIFT, Space, togglefloating,"
+          "SUPER SHIFT, Space, centerwindow,"
 
           "SUPER, F12, exit,"
           "SUPER, P, pseudo,"

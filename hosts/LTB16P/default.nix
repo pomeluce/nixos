@@ -1,8 +1,13 @@
-{ config, pkgs, ... }:
+{ pkgs, ... }:
 {
   imports = [ ../common.nix ];
 
   mo = {
+    profiles = {
+      dev.enable = true;
+      physical.enable = true;
+    };
+
     system = {
       wsl = false;
       bluetooth = true;
@@ -30,7 +35,6 @@
 
       # user env
       session-variables = {
-        FILE_MANAGER = "nautilus";
         GSK_RENDERER = "ngl";
       };
     };
@@ -57,6 +61,7 @@
 
       firefox.enable = true;
       steam.enable = true;
+      hyprland.monitors = [ "eDP-1,3200x2000@165,0x0,1" ];
       keyd.enable = true;
       keyd.settings = {
         main = {
@@ -90,13 +95,13 @@
           IdentityFile = "~/.ssh/id_github";
         };
         conevps = {
-          HostName = config.sops.placeholder.VPS_CONE_IP;
-          Port = config.sops.placeholder.VPS_CONE_PORT;
+          HostNameSecret = "VPS_CONE_IP";
+          PortSecret = "VPS_CONE_PORT";
           IdentityFile = "~/.ssh/id_ssh";
         };
         rackvps = {
-          HostName = config.sops.placeholder.VPS_RACK_IP;
-          Port = config.sops.placeholder.VPS_RACK_PORT;
+          HostNameSecret = "VPS_RACK_IP";
+          PortSecret = "VPS_RACK_PORT";
           IdentityFile = "~/.ssh/id_ssh";
         };
       };

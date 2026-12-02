@@ -44,12 +44,6 @@ lib.mkIf (agentic.enable && agentic.ccswitch) {
           api_url = "https://openrouter.ai/api";
           api_key = "env:OPENROUTER_API_KEY";
         }
-        {
-          id = "cpa";
-          name = "CliProxyAPI";
-          api_url = "http://127.0.0.1:8317";
-          api_key = "env:CPA_API_KEY";
-        }
       ];
       codex_providers = [
         {
@@ -117,7 +111,6 @@ lib.mkIf (agentic.enable && agentic.ccswitch) {
 
   # sops template 会在激活时把占位符替换为实际解密后的值
   sops.templates."ccswitch-env".content = ''
-    CPA_API_KEY=${config.sops.placeholder.CPA_API_KEY}
     DEEPSEEK_API_KEY=${config.sops.placeholder.DEEPSEEK_API_KEY}
     NFTS_API_KEY=${config.sops.placeholder.NFTS_API_KEY}
     OPENROUTER_API_KEY=${config.sops.placeholder.OPENROUTER_API_KEY}

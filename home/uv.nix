@@ -1,7 +1,9 @@
-{ ... }:
+{ config, lib, ... }:
 {
-  programs.uv = {
-    enable = true;
-    settings = { };
+  config = lib.mkIf config.mo.profiles.dev.enable {
+    programs.uv = {
+      enable = true;
+      settings = { };
+    };
   };
 }

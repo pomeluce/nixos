@@ -55,9 +55,9 @@ in
   ];
 
   networking.hostName = "${host}";
-  networking.networkmanager.enable = true;
+  networking.networkmanager.enable = lib.mkDefault (!mo.system.wsl);
 
-  programs.dconf.enable = true;
+  programs.dconf.enable = mo.desktop.enable;
   programs.zsh.enable = true;
 
   systemd.services.nix-daemon.environment = lib.mkIf mo.system.proxy.enable {

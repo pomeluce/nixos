@@ -2,6 +2,7 @@ docs/superpowers/
 .superpowers
 
 __pycache__/
+.ruff_cache/
 
 # Ignore legacy generated Skill links while keeping authored directories trackable.
 home/agentic/.agents/skills/*

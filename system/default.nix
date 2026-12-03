@@ -46,9 +46,12 @@ in
     ./services/wallpaper.nix
     ./services/firewall.nix
     ./services/nginx.nix
+    ./services/tailscale.nix
+    ./services/sunshine.nix
 
     # 工具模块
     ./tools/hid-access.nix
+    ./tools/remote-access.nix
 
     # 外部模块
     "${inputs.nixos-wsl}/modules"

@@ -192,6 +192,20 @@ On initial Home Manager activation, `niri-initialize-layout --ensure` captures t
 
 `system/default.nix` is the system module entry point. It imports modules in several groups.
 
+### On-demand remote access (`remote-access`)
+
+`system/tools/remote-access.nix` packages a `remote-access` wrapper when `mo.system.tailscale.enable` or `mo.system.sunshine.enable` is enabled:
+
+```sh
+remote-access on      # Start tailscaled (keeping --accept-dns=false) and Sunshine
+remote-access off     # Stop Sunshine and tailscaled
+remote-access status  # Show service state, Tailscale IPv4, OpenSSH ports, and Mosh status
+```
+
+Both `tailscaled.service` and `sunshine.service` default to `autoStart = false`, so they do not start on boot or login unless explicitly requested.
+
+For full host (`LTB16P`) and Windows client setup, Moonlight shortcuts, SSH/Mosh usage, and troubleshooting, see [docs/remote-access.md](docs/remote-access.md).
+
 ### Temporary USB HID access
 
 `hid-access` grants the calling user read/write access to connected USB HID nodes for browser tools such as keyboard configurators. It is packaged with `writeShellApplication` in the self-contained `system/tools/hid-access.nix` module, imported by `system/default.nix`.
@@ -317,6 +331,8 @@ stored by a search provider in an online account.
 | `system/services/wallpaper.nix` | Wallpaper service integration.       |
 | `system/services/firewall.nix`  | Firewall settings.                   |
 | `system/services/nginx.nix`     | Nginx reverse proxy and TLS vhosts.  |
+| `system/services/tailscale.nix` | On-demand Tailscale VPN service.     |
+| `system/services/sunshine.nix`  | On-demand Sunshine KMS/VA-API host.  |
 
 ## Home Modules
 

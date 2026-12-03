@@ -74,6 +74,7 @@ in
       bluetooth = mkEnableOption "Bluetooth Support";
       docker = mkEnableOption "Docker Support";
       mihomo = mkEnableOption "Mihomo Service";
+      mosh = mkEnableOption "Mosh mobile shell server";
       nginx = {
         enable = mkEnableOption "Nginx Service";
         virtualHosts = mkOption {
@@ -83,6 +84,37 @@ in
         };
       };
       postgres = mkEnableOption "PostgreSQL Support";
+      sunshine = {
+        enable = mkEnableOption "Sunshine desktop streaming host";
+        autoStart = mkOption {
+          type = types.bool;
+          default = false;
+          description = "Start Sunshine automatically on graphical session login";
+        };
+        adapterName = mkOption {
+          type = types.str;
+          default = "";
+          description = "DRM render node path for VA-API encoding (e.g. /dev/dri/by-path/pci-0000:00:02.0-render)";
+        };
+        primaryOutput = mkOption {
+          type = types.str;
+          default = "";
+          description = "Preferred Niri output name to keep active in Single Monitor mode (e.g. eDP-1)";
+        };
+        settings = mkOption {
+          type = types.attrsOf types.anything;
+          default = { };
+          description = "Extra Sunshine settings merged into services.sunshine.settings";
+        };
+      };
+      tailscale = {
+        enable = mkEnableOption "Tailscale VPN";
+        autoStart = mkOption {
+          type = types.bool;
+          default = false;
+          description = "Start tailscaled automatically on boot";
+        };
+      };
       wsl = mkEnableOption "WSL Mode";
 
       # boot loader

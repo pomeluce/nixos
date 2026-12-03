@@ -107,6 +107,9 @@
         auto-detect-interface: true
         strict-route: true
         mtu: 1500
+        route-exclude-address:
+          - 100.64.0.0/10
+          - fd7a:115c:a1e0::/48
 
       dns:
         enable: true
@@ -375,6 +378,8 @@
       rules:
         - GEOSITE,private,DIRECT,no-resolve
         - GEOIP,private,DIRECT,no-resolve
+        - IP-CIDR,100.64.0.0/10,DIRECT,no-resolve
+        - IP-CIDR6,fd7a:115c:a1e0::/48,DIRECT,no-resolve
         # 若需禁用 QUIC 请取消注释 QUIC 两条规则
         # 防止 YouTube 等使用 QUIC 导致速度不佳, 禁用 443 端口 UDP 流量（不包括国内）
         # - AND,(AND,(DST-PORT,443),(NETWORK,UDP)),(NOT,((GEOSITE,cn))),REJECT # quic

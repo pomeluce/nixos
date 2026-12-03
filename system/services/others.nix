@@ -18,6 +18,11 @@ in
       X11Forwarding = lib.mkDefault false;
     };
   };
+  programs.mosh = lib.mkIf mo.system.mosh {
+    enable = true;
+    # Only accessible over trusted interfaces (e.g. tailscale0), not LAN/WAN.
+    openFirewall = false;
+  };
   # rtkit
   security.rtkit.enable = mo.desktop.enable;
   # usbmuxd

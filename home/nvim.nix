@@ -1,7 +1,11 @@
 { config, ... }:
+let
+  mo = config.mo;
+in
 {
   programs.akvim = {
     enable = true;
-    settings = config.mo.programs.nvim.settings;
+    profile = if mo.profiles.dev.enable then "full" else "minimal";
+    settings = mo.programs.nvim.settings;
   };
 }

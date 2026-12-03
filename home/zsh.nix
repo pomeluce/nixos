@@ -10,7 +10,9 @@
     extraPackages = with pkgs; [
       lsd
       jq
+      chafa
     ];
     promptStyle = config.mo.programs.zsh.promptStyle;
+    imagePreviewer = "auto";
   };
 }

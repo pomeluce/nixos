@@ -182,7 +182,7 @@ On initial Home Manager activation, `niri-initialize-layout --ensure` captures t
 
 ### Neovim overrides
 
-`hosts/common.nix` owns shared Neovim preferences, and hosts override individual values through `mo.programs.nvim.settings`. This is a single free-form option; the repository does not duplicate the upstream settings schema. `home/nvim.nix` passes the merged settings to `programs.akvim.settings` for upstream validation. Shared defaults use `mkDefault` at each leaf, so a nested host override preserves sibling settings and a host-provided list replaces the corresponding default list.
+`hosts/common.nix` owns shared Neovim preferences, and hosts override individual values through `mo.programs.nvim.settings`. This is a single free-form option; the repository does not duplicate the upstream settings schema. `home/nvim.nix` passes the merged settings to `programs.akvim.settings` for upstream validation, and selects `programs.akvim.profile = "full"` when `mo.profiles.dev.enable` is true and `"minimal"` otherwise. Shared defaults use `mkDefault` at each leaf, so a nested host override preserves sibling settings and a host-provided list replaces the corresponding default list.
 
 ### Devspace environment
 

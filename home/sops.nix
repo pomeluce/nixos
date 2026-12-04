@@ -23,8 +23,8 @@ in
     secrets.OPENROUTER_API_KEY = lib.mkIf ccswitchEnabled { sopsFile = ../secrets/ai.yaml; };
     secrets.ZAI_API_KEY = lib.mkIf ccswitchEnabled { sopsFile = ../secrets/ai.yaml; };
 
-    secrets.VPS_CONE_IP = lib.mkIf mo.programs.ssh.enableHost { sopsFile = ../secrets/vps.yaml; };
-    secrets.VPS_CONE_PORT = lib.mkIf mo.programs.ssh.enableHost { sopsFile = ../secrets/vps.yaml; };
+    secrets.VPS_ALIYUN_IP = lib.mkIf mo.programs.ssh.enableHost { sopsFile = ../secrets/vps.yaml; };
+    secrets.VPS_ALIYUN_PORT = lib.mkIf mo.programs.ssh.enableHost { sopsFile = ../secrets/vps.yaml; };
     secrets.VPS_RACK_IP = lib.mkIf mo.programs.ssh.enableHost { sopsFile = ../secrets/vps.yaml; };
     secrets.VPS_RACK_PORT = lib.mkIf mo.programs.ssh.enableHost { sopsFile = ../secrets/vps.yaml; };
   };

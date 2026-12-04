@@ -43,13 +43,9 @@
           HostName = "192.100.2.171";
           IdentityFile = "~/.ssh/id_ssh";
         };
-        algorithm = {
-          HostName = "192.100.6.88";
-          IdentityFile = "~/.ssh/id_ssh";
-        };
-        conevps = {
-          HostNameSecret = "VPS_CONE_IP";
-          PortSecret = "VPS_CONE_PORT";
+        aliyuncs = {
+          HostNameSecret = "VPS_ALIYUN_IP";
+          PortSecret = "VPS_ALIYUN_PORT";
           IdentityFile = "~/.ssh/id_ssh";
         };
         rackvps = {

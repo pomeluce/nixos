@@ -101,9 +101,9 @@
           Port = 443;
           IdentityFile = "~/.ssh/id_github";
         };
-        conevps = {
-          HostNameSecret = "VPS_CONE_IP";
-          PortSecret = "VPS_CONE_PORT";
+        aliyuncs = {
+          HostNameSecret = "VPS_ALIYUN_IP";
+          PortSecret = "VPS_ALIYUN_PORT";
           IdentityFile = "~/.ssh/id_ssh";
         };
         rackvps = {

@@ -446,9 +446,11 @@ journalctl -k --since "10 minutes ago" --no-pager | grep -E 'missed_beacons|Conn
 4. **登录并绑定公网 Peer Relay 入口**（国内云服务器网卡通常只有私网 IP，务必指定 `--relay-server-static-endpoints`）：
 
    ```bash
-   sudo tailscale up --advertise-tags=tag:peer-relay
+   sudo tailscale up --advertise-tags=tag:peer-relay --accept-dns=false --netfilter-mode=nodivert
    sudo tailscale set --relay-server-port=40000 --relay-server-static-endpoints="<轻量云公网IP>:40000"
    ```
+
+   > `--accept-dns=false --netfilter-mode=nodivert` 可避免 Tailscale 改写服务器 DNS 并将 `ts-*` 规则链挂载到系统 `INPUT`/`FORWARD` 主链（防止拦截云厂商 `100.64.0.0/10` 内的内网服务）。因此出现的 `Warning: netfilter=nodivert; add iptables calls to ts-* chains manually.` 属于正常提示，不影响用户态监听 UDP `40000` 的 Peer Relay 功能（外层已有云防火墙兜底）。
 
 ### 2. 验证 Peer Relay 生效
 
@@ -463,17 +465,26 @@ tailscale ping <对端-Tailscale-IP>
 
 ### 3. 阿里云内网网段冲突修复（`apt update` 无法解析域名）
 
-阿里云内网 DNS（`100.100.2.136` / `100.100.2.138`）与内网软件源 `mirrors.cloud.aliyuncs.com` 位于 `100.100.0.0/16`，而 Tailscale 默认会通过策略路由（优先级 `5270`）接管整个 `100.64.0.0/10`，导致本机访问阿里云内网 DNS/镜像源全部被吸进 `tailscale0` 从而解析失败。
+阿里云内网 DNS（`100.100.2.136` / `100.100.2.138`）与内网软件源 `mirrors.cloud.aliyuncs.com` 位于 `100.100.0.0/16`，而 Tailscale 默认接管整个 `100.64.0.0/10`，会造成**出站路由 + 入站防火墙双层冲突**：
 
-1. **关闭服务器 DNS 接管并加一条更高优先级（`5200`）的内网路由规则**：
+- **出站路由层**：Tailscale 策略路由（优先级 `5270`）会把发往 `100.100.0.0/16` 的流量吸进 `tailscale0`；
+- **入站防火墙层**：Tailscale 的 `ts-input` 链包含 `-A ts-input -s 100.64.0.0/10 ! -i tailscale0 -j DROP` 防欺骗规则，会把从 `eth0` 返回的阿里云内网 DNS/镜像源回包直接 `DROP`。
+
+1. **添加更高优先级（`5200`）的内网路由规则**：
+
+   若上方部署步骤 4 已传入 `--accept-dns=false --netfilter-mode=nodivert`，直接添加策略路由即可；若此前未加过这两个参数，可一并执行 `tailscale set` 补上：
 
    ```bash
-   sudo tailscale set --accept-dns=false
+   # 若步骤 4 未传入过这两个参数，先补上（已传入过可跳过此行）
+   sudo tailscale set --accept-dns=false --netfilter-mode=nodivert
+
    sudo ip rule add to 100.100.0.0/16 lookup main priority 5200
    sudo apt update
    ```
 
-2. **创建 systemd 服务开机持久化（防止云主机重启后规则失效）**：
+2. **创建 systemd 服务开机持久化 `ip rule`（防止云主机重启后策略路由失效）**：
+
+   `--accept-dns=false` 与 `--netfilter-mode=nodivert` 会由 `tailscaled` 自身持久化保存，systemd 服务只需持久化 `ip rule`：
 
    ```bash
    sudo tee /etc/systemd/system/aliyun-internal-route.service >/dev/null <<'EOF'
@@ -495,7 +506,11 @@ tailscale ping <对端-Tailscale-IP>
    sudo systemctl enable --now aliyun-internal-route.service
    ```
 
-> 若执行 `apt update` 时仅 `pkgs.tailscale.com` 因国内直连海外源超时/失败，可将 `/etc/apt/sources.list.d/tailscale.list` 重命名为 `.bak` 暂存（日后升级 Tailscale 时再改回并临时走 `ssh -R` 代理）。
+> - 若执行 `apt update` 时仅 `pkgs.tailscale.com` 因国内直连海外源超时/失败，可将 `/etc/apt/sources.list.d/tailscale.list` 重命名为 `.bak` 暂存（日后升级 Tailscale 时再改回并临时走 `ssh -R` 代理）。
+> - 若希望保留 `--netfilter-mode=on` 且不出现 `nodivert` 警告，可在 `INPUT` 链最前面（位于 `ts-input` 之前，避免插入 `ts-input` 内部后被 `tailscaled` 周期刷新覆盖）放行整个内网网段，并同样写入上述 systemd 服务的 `ExecStart` 中持久化：
+>   ```bash
+>   sudo iptables -I INPUT 1 -s 100.100.0.0/16 ! -i tailscale0 -j ACCEPT
+>   ```
 
 ---
 

@@ -29,6 +29,15 @@ in
           TS_ENABLED=${lib.boolToString tsEnabled}
           SUNSHINE_ENABLED=${lib.boolToString sunshineEnabled}
           MOSH_ENABLED=${lib.boolToString mo.system.mosh}
+          MIHOMO_ENABLED=${lib.boolToString mo.system.mihomo}
+          RELAY_PORT=${
+            lib.escapeShellArg (
+              if mo.system.tailscale.relayServerPort != null then
+                toString mo.system.tailscale.relayServerPort
+              else
+                ""
+            )
+          }
           SSH_PORTS="${sshPorts}"
 
           usage() {
@@ -54,6 +63,9 @@ in
                 ts_ip="$(tailscale ip -4 2>/dev/null | head -n1 || true)"
                 echo "Tailscale state    : $ts_state"
                 echo "Tailscale IPv4     : ''${ts_ip:-<unassigned>}"
+                if [[ -n "$RELAY_PORT" ]]; then
+                  echo "Peer Relay UDP     : $RELAY_PORT"
+                fi
               fi
             fi
 
@@ -91,11 +103,17 @@ in
 
               case "$state" in
               Running)
-                /run/wrappers/bin/sudo -n tailscale set --accept-dns=false
+                if [[ "$MIHOMO_ENABLED" == "true" ]]; then
+                  /run/wrappers/bin/sudo -n tailscale set --accept-dns=false
+                fi
                 ;;
               NeedsLogin | NeedsMachineAuth | Stopped)
                 echo "Tailscale requires login/authorization. Run:"
-                echo "  sudo tailscale up --accept-dns=false"
+                if [[ "$MIHOMO_ENABLED" == "true" ]]; then
+                  echo "  sudo tailscale up --accept-dns=false"
+                else
+                  echo "  sudo tailscale up"
+                fi
                 ;;
               "")
                 echo "Warning: tailscaled started, but status socket is not ready yet." >&2

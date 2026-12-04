@@ -10,8 +10,9 @@ in
   config = lib.mkIf ts.enable {
     services.tailscale = {
       enable = true;
-      # Open UDP 41641 for NAT traversal / P2P direct connections.
+      # Open UDP 41641 (and relayServerPort when configured) for NAT traversal / Peer Relay.
       openFirewall = true;
+      inherit (ts) relayServerPort;
     };
 
     networking.firewall.trustedInterfaces = [

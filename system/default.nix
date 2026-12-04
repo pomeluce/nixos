@@ -58,7 +58,15 @@ in
   ];
 
   networking.hostName = "${host}";
-  networking.networkmanager.enable = lib.mkDefault (!mo.system.wsl);
+  networking.networkmanager = {
+    enable = lib.mkDefault (!mo.system.wsl);
+    wifi.powersave = lib.mkIf mo.profiles.physical.enable false;
+  };
+
+  boot.extraModprobeConfig = lib.mkIf (mo.profiles.physical.enable && !mo.system.wsl) ''
+    # Keep Intel Wi-Fi (iwlmvm) active to avoid missed-beacon AP drops under sustained UDP streaming.
+    options iwlmvm power_scheme=1
+  '';
 
   programs.dconf.enable = mo.desktop.enable;
   programs.zsh.enable = true;

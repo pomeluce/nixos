@@ -288,6 +288,8 @@ in
       settings = {
         capture = "kms";
         encoder = "vaapi";
+        # Tolerate brief Wi-Fi / Tailscale relay re-probes before tearing down the session.
+        ping_timeout = 30000;
       }
       // lib.optionalAttrs (sunshine.adapterName != "") {
         adapter_name = sunshine.adapterName;

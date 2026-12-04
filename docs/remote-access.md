@@ -52,14 +52,14 @@ LTB16P 被控端 (NixOS + Niri + Intel 核显 + Mihomo)
 ```text
 控制面：tailscaled ──(HTTPS/Noise, 仅交换密钥/NetMap/STUN)──▶ controlplane.tailscale.com
 数据面：LTPT14P ◄── 优先 P2P UDP (IPv6 / UDP 41641 打洞) ──▶ LTB16P
-                   └─ 打洞失败 ─▶ RACKVPS Peer Relay (UDP 40000, 纯 UDP-over-UDP)
+                   └─ 打洞失败 ─▶ 国内轻量云 Peer Relay (UDP 40000, 纯 UDP-over-UDP)
                                   └─ 不可达 ─▶ 官方 DERP (HTTPS/TCP 443 兜底)
 ```
 
 - **控制面与数据面分离**：`controlplane.tailscale.com` 只负责下发公钥、节点列表（NetMap）与公网映射探测（STUN），实际桌面图像、音频与 SSH 流量全部端到端加密（WireGuard），不经官方控制服务器。
 - **三级数据通路降级**：
   1. **P2P 直连**：两端优先通过公网 IPv6 或 IPv4 UDP `41641`（Disco/STUN 打洞）直连，延迟最低；
-  2. **RACKVPS Peer Relay（UDP `40000`）**：当手机热点/酒店网络属于对称 NAT 且无公网 IPv6 时，经 ACL `grants`（`tailscale.com/cap/relay`）授权后由 `RACKVPS` 做纯 UDP-over-UDP 中继，避免传统 DERP（TLS/TCP）在丢包时出现 TCP-over-TCP 队头阻塞；
+  2. **国内轻量云 Peer Relay（UDP `40000`）**：当手机热点/酒店网络属于对称 NAT 且无公网 IPv6 时，经 ACL `grants`（`tailscale.com/cap/relay`）授权后由国内轻量云服务器（如阿里云轻量应用服务器）做纯 UDP-over-UDP 中继，国内往返延迟通常在 30~70ms，并避免传统 DERP（TLS/TCP）在丢包时出现 TCP-over-TCP 队头阻塞；
   3. **官方 DERP（TCP `443`）**：仅在 UDP 端口全面受限时作为最后兜底。
 
 ### 2. 与 Mihomo TUN 共存的策略路由原理
@@ -68,7 +68,7 @@ Linux 下 `tailscaled` 与 `mihomo`（TUN 模式）都依赖策略路由（`ip r
 
 | `ip rule` 优先级 | 匹配条件                          | 目标路由表 / 网卡        | 流量归属                                                 |
 | ---------------- | --------------------------------- | ------------------------ | -------------------------------------------------------- |
-| `5210`           | `fwmark 0x80000/0xff0000`         | `main`（物理网卡）       | `tailscaled` 自身 WireGuard UDP（P2P 与 `RACKVPS:40000`）|
+| `5210`           | `fwmark 0x80000/0xff0000`         | `main`（物理网卡）       | `tailscaled` 自身 WireGuard UDP（P2P 与 Peer Relay `40000`）|
 | `5270`           | 所有目标为 Tailnet 网段的包       | `table 52`（`tailscale0`）| 节点间业务流量（Moonlight / SSH / Mosh）                 |
 | `9002`           | `not iif lo`（未被 TUN 排除的包） | `table 2022`（`Meta`）   | 普通应用上网流量，进入 Mihomo 代理分流                   |
 
@@ -238,6 +238,11 @@ remote-access off     # 停止 sunshine.service 与 tailscaled.service
 
 对于日常编译、`cargo check`、跑测试、操作终端或服务恢复，直接走 SSH/Mosh 比串流更省流量、延迟更低。
 
+`LTB16P` 禁用密码登录（`PasswordAuthentication no`），由 [`home/ssh.nix`](../home/ssh.nix) 在执行 Home Manager 激活时自动将 `secrets/ssh.yaml` 中的 `id_ssh.pub` 幂等写入 `~/.ssh/authorized_keys`（同时保留手动追加的其他公钥）：
+
+- **WSL2（`LTPT14P`）控制端**：Home Manager 已同步部署 `~/.ssh/id_ssh`，可直接使用；
+- **Windows 原生 PowerShell**：将同款 `id_ssh` 私钥放到 `%USERPROFILE%\.ssh\id_ssh`，或把 Windows 本机 `~/.ssh/id_ed25519.pub` 追加到 `LTB16P` 的 `~/.ssh/authorized_keys`。
+
 可在 Windows（或 WSL2 `LTPT14P`）的 `~/.ssh/config` 中增加一项（`LTB16P` OpenSSH 监听 `22` 与 `2200`，仅公钥认证）：
 
 ```sshconfig
@@ -308,7 +313,7 @@ Moonlight 本身不原生同步主机与客户端剪贴板，推荐结合 Tailsc
   - **Windows 控制端代理排除**：若 Windows 端开启了 Mihomo/Clash，需配置进程直连与 Tailscale 网段排除（注意：`DOMAIN-SUFFIX,tailscale.com,DIRECT` 不要照搬到 `LTB16P` Linux 端，否则控制面连接会重新超时）：
     - `tun.route-exclude-address` 排除 `100.64.0.0/10`、`fd7a:115c:a1e0::/48`
     - 规则补充 `PROCESS-NAME,tailscaled.exe,DIRECT`、`PROCESS-NAME,tailscale-ipn.exe,DIRECT`、`IP-CIDR,100.64.0.0/10,DIRECT,no-resolve`
-  - **弱网临时缓解 / 兜底**：降低 Moonlight 码率至 `8 ~ 12 Mbps`、切为 `60 FPS`，纯写代码改用 SSH / Mosh；长期需要可启用 `RACKVPS` 的 Peer Relay 后端（见下方 [中继后端（RACKVPS Tailscale Peer Relay）](#中继后端rackvps-tailscale-peer-relay)）。
+  - **弱网临时缓解 / 兜底**：降低 Moonlight 码率至 `8 ~ 12 Mbps`、切为 `60 FPS`，纯写代码改用 SSH / Mosh；长期需要可部署国内轻量云的 Peer Relay 后端（见下方 [中继后端（国内轻量云 Tailscale Peer Relay）](#中继后端国内轻量云-tailscale-peer-relay)）。
 
 ### 2. Sunshine 提示 `Failed to gain CAP_SYS_ADMIN` / `Unable to find display or encoder`
 
@@ -368,43 +373,39 @@ niri msg output eDP-1 mode 3200x2000@165.001
 niri msg output eDP-1 scale 1.5
 ```
 
+### 8. Moonlight 画面正常但经常性会话中断（每 1~2 分钟断连）
+
+常见原因与系统侧优化如下：
+
+- **被控端 Wi-Fi 省电丢信标断线**：Intel 无线网卡（`iwlwifi` / `iwlmvm`）在持续高码率 UDP 推流下易出现 `missed_beacons` 触发 AP 重连。[`system/default.nix`](../system/default.nix) 已关闭物理机 `NetworkManager` Wi-Fi 省电并设置 `options iwlmvm power_scheme=1`（需重建后重启或重载 `iwlmvm` 生效）；长期出差仍强烈建议为 `LTB16P` **插有线网线**。
+- **Tailscale 中继重探 / 弱网抖动触发 10s 超时**：[`system/services/sunshine.nix`](../system/services/sunshine.nix) 已将 `ping_timeout` 调整为 `30000`（30 秒），避免短暂路径重探测直接断开会话。
+- **码率超出移动热点稳态带宽**：使用手机热点 + Peer Relay 时，建议在 Moonlight 将码率控制在 **10~15 Mbps**（高于 20 Mbps 容易在热点缓冲满后引发连续丢包与掉线）。
+
+可用以下命令确认无线网卡是否仍在丢信标断连：
+
+```bash
+journalctl -k --since "10 minutes ago" --no-pager | grep -E 'missed_beacons|Connection to AP'
+```
+
 ---
 
-## 中继后端（RACKVPS Tailscale Peer Relay）
+## 中继后端（国内轻量云 Tailscale Peer Relay）
 
-当控制端（例如手机热点 / 酒店严格对称 NAT）与家里 `LTB16P` 无法完成直连打洞时，可在 [`hosts/RACKVPS/default.nix`](../hosts/RACKVPS/default.nix) 启用 **Tailscale Peer Relay** 作为高频稳定的 UDP 中继后端。
+当控制端（例如手机热点 / 酒店严格对称 NAT）与家里 `LTB16P` 无法完成直连打洞时，可在**国内低延迟轻量云服务器**（如阿里云轻量应用服务器，选大陆地域 + 较高峰值带宽）启用 **Tailscale Peer Relay** 作为中继后端。不要使用海外 VPS（如 `RACKVPS`）充当主力中继，否则国内往返延迟通常超过 400ms。
 
 ### 为什么选 Peer Relay（UDP `40000`）而不是传统 DERP（TCP `443`）
 
 - **纯 UDP 中继**：Peer Relay 走 UDP-over-UDP 转发，避免传统 DERP（TLS/TCP）在丢包时引发 TCP-over-TCP 队头阻塞与延迟抖动，更适合 Moonlight 串流；
-- **无需域名与 ACME 证书**：不依赖额外 DNS-only 子域名或 Let's Encrypt 证书，不会与 `RACKVPS` 现有 Nginx + Cloudflare Origin 证书冲突；
+- **无需域名、HTTPS 证书与备案**：不依赖子域名与 TLS 证书校验（传统自建 `derper` 才强制要求 HTTPS 证书）；
 - **免费额度与 ACL 受控**：Tailscale Free/Personal 套餐免费包含最多 2 个 Peer Relay 节点，且必须通过 Tailnet ACL `grants` 授权才允许中继流量。
 
-### 1. VPS 配置与部署
+### 1. 国内轻量云服务器部署（Ubuntu / Debian）
 
-[`hosts/RACKVPS/default.nix`](../hosts/RACKVPS/default.nix) 已配置：
+1. **放行安全组 / 防火墙**：在云厂商控制台防火墙放行入站 **UDP `40000`**（Peer Relay）与 **UDP `41641`**（WireGuard）。
 
-```nix
-mo.system.tailscale = {
-  enable = true;
-  autoStart = true;
-  relayServerPort = 40000;
-};
-```
+2. **配置 Tailscale 控制台 ACL（Access Controls → JSON）**：
 
-1. **在 `RACKVPS` 应用配置**：
-
-   ```bash
-   sudo nixos-rebuild switch --flake .#RACKVPS
-   ```
-
-   模块会自动放行入站 UDP `41641`（WireGuard）与 UDP `40000`（Peer Relay），并通过 `tailscaled-set.service` 自动执行 `tailscale set --relay-server-port=40000`。
-
-2. **放行云厂商安全组 / 防火墙**：在 RackVPS 控制台（如使用外部安全组）放行入站 **UDP `40000`** 与 **UDP `41641`**。
-
-3. **配置 Tailscale 控制台 ACL（Access Controls → JSON）**：
-
-   浏览器打开 Tailscale 官方管理后台 [Access Controls（https://login.tailscale.com/admin/acls）](https://login.tailscale.com/admin/acls) → **JSON editor**（云端控制面，改完保存后会自动下发到 `LTB16P`、`LTPT14P` 和 `RACKVPS` 全部节点），在现有策略中**合并**以下 `tagOwners` 与 `grants` 配置（注意保留原有的默认访问规则，不要整段覆盖掉正常设备互通权限）：
+   浏览器打开 Tailscale 官方管理后台 [Access Controls（https://login.tailscale.com/admin/acls）](https://login.tailscale.com/admin/acls) → **JSON editor**（云端控制面，改完保存后会自动下发到所有设备）。在保留原有设备互通规则的基础上，合并 `tagOwners` 与新增的 `grants` 条目：
 
    ```json
    {
@@ -412,6 +413,11 @@ mo.system.tailscale = {
        "tag:peer-relay": ["autogroup:admin"]
      },
      "grants": [
+       {
+         "src": ["*"],
+         "dst": ["*"],
+         "ip": ["*"]
+       },
        {
          "src": ["*"],
          "dst": ["tag:peer-relay"],
@@ -423,11 +429,25 @@ mo.system.tailscale = {
    }
    ```
 
-4. **在 `RACKVPS` 首次登录并绑定 Tag**：
+3. **安装 Tailscale（若服务器无法直连 `tailscale.com`）**：
+
+   从 `LTB16P` 通过 SSH 反向转发本地 Mihomo 代理（`127.0.0.1:7890`）完成安装：
+
+   ```bash
+   # 在 LTB16P 上带反向代理登录轻量云
+   ssh -R 7890:127.0.0.1:7890 root@<轻量云公网IP>
+
+   # 在轻量云终端临时走代理安装后清理 apt 代理配置
+   printf 'Acquire::http::Proxy "http://127.0.0.1:7890";\nAcquire::https::Proxy "http://127.0.0.1:7890";\n' | sudo tee /etc/apt/apt.conf.d/99temp-proxy
+   http_proxy=http://127.0.0.1:7890 https_proxy=http://127.0.0.1:7890 curl -fsSL https://tailscale.com/install.sh | sudo -E sh
+   sudo rm -f /etc/apt/apt.conf.d/99temp-proxy
+   ```
+
+4. **登录并绑定公网 Peer Relay 入口**（国内云服务器网卡通常只有私网 IP，务必指定 `--relay-server-static-endpoints`）：
 
    ```bash
    sudo tailscale up --advertise-tags=tag:peer-relay
-   sudo systemctl restart tailscaled.service
+   sudo tailscale set --relay-server-port=40000 --relay-server-static-endpoints="<轻量云公网IP>:40000"
    ```
 
 ### 2. 验证 Peer Relay 生效
@@ -439,7 +459,7 @@ tailscale status
 tailscale ping <对端-Tailscale-IP>
 ```
 
-当直连失败触发中继时，路径应显示通过 `peer-relay`（而不是官方海外 `via DERP(sfo)`）。
+当直连失败触发中继时，路径应显示 `via peer-relay(<轻量云公网IP>:40000:...)`，国内延迟通常稳定在几十毫秒（而不是官方海外 `via DERP(...)`）。
 
 ---
 

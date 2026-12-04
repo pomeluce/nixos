@@ -70,6 +70,17 @@ lib.mkMerge [
         }
       ]}
 
+      # 将 id_ssh.pub 幂等写入 authorized_keys(保留手动添加的其他公钥)
+      if [ -f "${sshDir}/id_ssh.pub" ]; then
+        ${pkgs.coreutils}/bin/touch "${sshDir}/authorized_keys"
+        ${pkgs.coreutils}/bin/chmod 600 "${sshDir}/authorized_keys"
+        PUB_KEY="$(${pkgs.coreutils}/bin/tr -d '\r\n' < "${sshDir}/id_ssh.pub")"
+        if [ -n "$PUB_KEY" ] && ! ${pkgs.gnugrep}/bin/grep -Fqx "$PUB_KEY" "${sshDir}/authorized_keys"; then
+          printf '%s\n' "$PUB_KEY" >> "${sshDir}/authorized_keys"
+          echo "ensureSSH: added id_ssh.pub to authorized_keys"
+        fi
+      fi
+
       # 更新 known_hosts 添加 GitHub(静默处理网络异常)
       if [ -f "${sshDir}/id_github" ]; then
         if ! ${pkgs.openssh}/bin/ssh-keygen -F ssh.github.com -f "${sshDir}/known_hosts" >/dev/null 2>&1; then

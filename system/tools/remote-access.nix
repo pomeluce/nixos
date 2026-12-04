@@ -30,14 +30,6 @@ in
           SUNSHINE_ENABLED=${lib.boolToString sunshineEnabled}
           MOSH_ENABLED=${lib.boolToString mo.system.mosh}
           MIHOMO_ENABLED=${lib.boolToString mo.system.mihomo}
-          RELAY_PORT=${
-            lib.escapeShellArg (
-              if mo.system.tailscale.relayServerPort != null then
-                toString mo.system.tailscale.relayServerPort
-              else
-                ""
-            )
-          }
           SSH_PORTS="${sshPorts}"
 
           usage() {
@@ -63,9 +55,6 @@ in
                 ts_ip="$(tailscale ip -4 2>/dev/null | head -n1 || true)"
                 echo "Tailscale state    : $ts_state"
                 echo "Tailscale IPv4     : ''${ts_ip:-<unassigned>}"
-                if [[ -n "$RELAY_PORT" ]]; then
-                  echo "Peer Relay UDP     : $RELAY_PORT"
-                fi
               fi
             fi
 

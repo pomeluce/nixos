@@ -461,6 +461,42 @@ tailscale ping <对端-Tailscale-IP>
 
 当直连失败触发中继时，路径应显示 `via peer-relay(<轻量云公网IP>:40000:...)`，国内延迟通常稳定在几十毫秒（而不是官方海外 `via DERP(...)`）。
 
+### 3. 阿里云内网网段冲突修复（`apt update` 无法解析域名）
+
+阿里云内网 DNS（`100.100.2.136` / `100.100.2.138`）与内网软件源 `mirrors.cloud.aliyuncs.com` 位于 `100.100.0.0/16`，而 Tailscale 默认会通过策略路由（优先级 `5270`）接管整个 `100.64.0.0/10`，导致本机访问阿里云内网 DNS/镜像源全部被吸进 `tailscale0` 从而解析失败。
+
+1. **关闭服务器 DNS 接管并加一条更高优先级（`5200`）的内网路由规则**：
+
+   ```bash
+   sudo tailscale set --accept-dns=false
+   sudo ip rule add to 100.100.0.0/16 lookup main priority 5200
+   sudo apt update
+   ```
+
+2. **创建 systemd 服务开机持久化（防止云主机重启后规则失效）**：
+
+   ```bash
+   sudo tee /etc/systemd/system/aliyun-internal-route.service >/dev/null <<'EOF'
+   [Unit]
+   Description=Route Aliyun internal 100.100.0.0/16 via main table ahead of Tailscale
+   After=network-online.target tailscaled.service
+   Wants=network-online.target
+
+   [Service]
+   Type=oneshot
+   RemainAfterExit=yes
+   ExecStart=/bin/sh -c 'ip rule show | grep -q "to 100.100.0.0/16 lookup main" || ip rule add to 100.100.0.0/16 lookup main priority 5200'
+
+   [Install]
+   WantedBy=multi-user.target
+   EOF
+
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now aliyun-internal-route.service
+   ```
+
+> 若执行 `apt update` 时仅 `pkgs.tailscale.com` 因国内直连海外源超时/失败，可将 `/etc/apt/sources.list.d/tailscale.list` 重命名为 `.bak` 暂存（日后升级 Tailscale 时再改回并临时走 `ssh -R` 代理）。
+
 ---
 
 ## 调试命令速查

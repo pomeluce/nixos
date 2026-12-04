@@ -14,6 +14,11 @@
       wsl = false;
       bluetooth = false;
       mihomo = false;
+      tailscale = {
+        enable = true;
+        autoStart = true;
+        relayServerPort = 40000;
+      };
       docker = true;
       postgres = true;
       nginx = {

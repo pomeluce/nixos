@@ -123,7 +123,7 @@ let
           done
 
           # Give Niri/DRM a brief moment to commit CRTC state before KMS capture initializes.
-          sleep 0.3
+          sleep 0.5
         fi
       }
 
@@ -191,18 +191,6 @@ let
           exit 0
         fi
 
-        if [[ ! -f "$state_file" ]]; then
-          mkdir -p "$runtime_dir"
-          jq -n \
-            --arg name "$name" \
-            --argjson width "$cur_w" \
-            --argjson height "$cur_h" \
-            --argjson refresh_rate "$cur_rr" \
-            --arg scale "$cur_scale" \
-            '{name: $name, width: $width, height: $height, refresh_rate: $refresh_rate, scale: $scale}' \
-            >"$state_file"
-        fi
-
         local match_w match_h match_rr
         read -r match_w match_h match_rr < <(
           jq -r --argjson w "$req_w" --argjson h "$req_h" --argjson fps "$req_fps" '
@@ -221,6 +209,18 @@ let
 
         if [[ -z "''${match_w:-}" ]]; then
           exit 0
+        fi
+
+        if [[ ! -f "$state_file" ]]; then
+          mkdir -p "$runtime_dir"
+          jq -n \
+            --arg name "$name" \
+            --argjson width "$cur_w" \
+            --argjson height "$cur_h" \
+            --argjson refresh_rate "$cur_rr" \
+            --arg scale "$cur_scale" \
+            '{name: $name, width: $width, height: $height, refresh_rate: $refresh_rate, scale: $scale}' \
+            >"$state_file"
         fi
 
         local target_scale="1.5"

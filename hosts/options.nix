@@ -114,6 +114,11 @@ in
           default = false;
           description = "Start tailscaled automatically on boot";
         };
+        relayServerPort = mkOption {
+          type = types.nullOr types.port;
+          default = null;
+          description = "UDP port for Tailscale Peer Relay (null disables peer relay)";
+        };
       };
       wsl = mkEnableOption "WSL Mode";
 

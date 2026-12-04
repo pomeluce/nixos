@@ -43,6 +43,68 @@ LTB16P 被控端 (NixOS + Niri + Intel 核显 + Mihomo)
 
 ---
 
+## 实现原理
+
+这套远程方案按 **「组网选路 → 代理路由隔离 → 抓屏硬编 → 合成器单屏适配 → 按需零占用」** 五层协同工作：
+
+### 1. 组网与择路原理（Tailscale 控制面 / P2P / Peer Relay / DERP）
+
+```text
+控制面：tailscaled ──(HTTPS/Noise, 仅交换密钥/NetMap/STUN)──▶ controlplane.tailscale.com
+数据面：LTPT14P ◄── 优先 P2P UDP (IPv6 / UDP 41641 打洞) ──▶ LTB16P
+                   └─ 打洞失败 ─▶ RACKVPS Peer Relay (UDP 40000, 纯 UDP-over-UDP)
+                                  └─ 不可达 ─▶ 官方 DERP (HTTPS/TCP 443 兜底)
+```
+
+- **控制面与数据面分离**：`controlplane.tailscale.com` 只负责下发公钥、节点列表（NetMap）与公网映射探测（STUN），实际桌面图像、音频与 SSH 流量全部端到端加密（WireGuard），不经官方控制服务器。
+- **三级数据通路降级**：
+  1. **P2P 直连**：两端优先通过公网 IPv6 或 IPv4 UDP `41641`（Disco/STUN 打洞）直连，延迟最低；
+  2. **RACKVPS Peer Relay（UDP `40000`）**：当手机热点/酒店网络属于对称 NAT 且无公网 IPv6 时，经 ACL `grants`（`tailscale.com/cap/relay`）授权后由 `RACKVPS` 做纯 UDP-over-UDP 中继，避免传统 DERP（TLS/TCP）在丢包时出现 TCP-over-TCP 队头阻塞；
+  3. **官方 DERP（TCP `443`）**：仅在 UDP 端口全面受限时作为最后兜底。
+
+### 2. 与 Mihomo TUN 共存的策略路由原理
+
+Linux 下 `tailscaled` 与 `mihomo`（TUN 模式）都依赖策略路由（`ip rule`），优先级链如下：
+
+| `ip rule` 优先级 | 匹配条件                          | 目标路由表 / 网卡        | 流量归属                                                 |
+| ---------------- | --------------------------------- | ------------------------ | -------------------------------------------------------- |
+| `5210`           | `fwmark 0x80000/0xff0000`         | `main`（物理网卡）       | `tailscaled` 自身 WireGuard UDP（P2P 与 `RACKVPS:40000`）|
+| `5270`           | 所有目标为 Tailnet 网段的包       | `table 52`（`tailscale0`）| 节点间业务流量（Moonlight / SSH / Mosh）                 |
+| `9002`           | `not iif lo`（未被 TUN 排除的包） | `table 2022`（`Meta`）   | 普通应用上网流量，进入 Mihomo 代理分流                   |
+
+三类流量互不干扰的关键设计：
+
+1. **Tailnet 业务流量不进 Mihomo**：[`mihomo.nix`](../system/services/mihomo.nix) 在 `tun.route-exclude-address` 与 `rules` 中排除了 `100.64.0.0/10` 与 `fd7a:115c:a1e0::/48`，Moonlight/SSH 包直接进 `tailscale0`。
+2. **WireGuard UDP 隧道包不套娃**：`tailscaled` 给底层 UDP socket 打上 `fwmark 0x80000`，命中 `5210` 后直接从物理网卡发出，不会再绕进 `Meta`（`9002`）。
+3. **Tailscale 控制面经本地代理出站**：正因为 `5210` 优先于 `9002`，`tailscaled` 访问 `controlplane.tailscale.com` 默认会绕过 Mihomo 直连国内 ISP 导致超时；[`tailscale.nix`](../system/services/tailscale.nix) 在开启 `mihomo` 时注入 `HTTP_PROXY`/`HTTPS_PROXY=http://127.0.0.1:7890`，使控制面 HTTPS 走代理而 WireGuard UDP 保持直出，同时以 `--accept-dns=false` 避免与 Mihomo `dns-hijack` 冲突。
+
+### 3. KMS 抓屏、Intel VA-API 硬编与 VFIO 显卡直通解耦原理
+
+```text
+Niri (Intel 核显渲染) ──▶ DRM/CRTC 帧缓冲
+                              │ (KMS 直接读取, CAP_SYS_ADMIN)
+                              ▼
+Sunshine ──▶ /dev/dri/by-path/pci-0000:00:02.0-render (iHD_drv_video.so) ──▶ H.264/HEVC 流
+  ├── 音频：PipeWire 虚拟输出 (sink-sunshine-stereo) ──▶ Opus
+  └── 输入：/dev/uinput 虚拟键鼠注入 ──▶ Niri / Noctalia 锁屏
+```
+
+- **绕过 Wayland Portal 与锁屏限制**：`services.sunshine.capSysAdmin = true` 通过 NixOS `security.wrappers` 给 `/run/wrappers/bin/sunshine` 赋予 `cap_sys_admin+p` 并提升到 Ambient 能力集，使其在内核 DRM/KMS 层直接抓帧，无需 `xdg-desktop-portal` 弹窗授权，且在 `noctalia lock` 锁屏界面下依然可见并可输入密码解锁。（若从 Web UI 内触发进程自重启会跳过 wrapper 从而丢失该能力，因此重启必须走 `systemctl --user restart sunshine.service`。）
+- **与 NVIDIA VFIO 热直通完全隔离**：[`opengl.nix`](../system/modules/opengl.nix) 为 Intel 核显提供 `intel-media-driver`（`iHD_drv_video.so`）与 `vpl-gpu-rt`，Sunshine 的 `adapter_name` 锁定在 `pci-0000:00:02.0-render`，与 Niri 同卡渲染零跨卡拷贝，且全程不打开 `/dev/nvidia*`，因此启动直通虚拟机执行 `fuser -k -9 /dev/nvidia*` 时不会中断远程串流。
+
+### 4. Niri 单屏集中与分辨率自适应钩子原理（`sunshine-niri-prep`）
+
+- Sunshine 的 `prep-cmd` 会在建立串流抓帧前同步执行 `do`，断开会话时执行 `undo`。因为从 systemd 用户服务启动的环境变量不一定包含 `NIRI_SOCKET`，`sunshine-niri-prep` 会主动扫描 `$XDG_RUNTIME_DIR/niri.*.sock` 或读取 `systemctl --user show-environment`。
+- **`single-start` / `single-stop`**：调用 `niri msg output <副屏> off` 关闭 `eDP-1` 之外的活跃屏，Niri 会把副屏上所有工作区与窗口无损迁移到 `eDP-1`；被关闭的屏幕列表仅在状态文件不存在时写入 `$XDG_RUNTIME_DIR/sunshine-niri-disabled-outputs.json`（避免异常重连覆盖原始双屏状态），断开时按列表逐一 `on` 恢复。
+- **`adapt-start` / `adapt-stop`**：读取 Moonlight 传入的 `SUNSHINE_CLIENT_WIDTH` / `HEIGHT` / `FPS`，仅在 `eDP-1` 的硬件 `modes` 列表中存在精确匹配模式时才记录原状态到 `$XDG_RUNTIME_DIR/sunshine-niri-state.json` 并切换分辨率与 `scale`；若无匹配模式则直接跳过，保持原输出不变。
+
+### 5. 按需零占用与安全边界
+
+- `tailscaled.service` 与用户级 `sunshine.service` 均清空/禁用 `wantedBy`（`autoStart = false`），`mosh-server` 无常驻守护进程，平时关闭状态下零后台进程、零路由修改、零监听端口。
+- Sunshine 与 Mosh 均设置 `openFirewall = false`，仅信任 `tailscale0` 接口，所有应用层端口只暴露给通过 WireGuard 与 Tailnet ACL 认证的设备。
+
+---
+
 ## 被控端（Host：`LTB16P` NixOS）
 
 ### 1. Host 开关配置
@@ -246,7 +308,7 @@ Moonlight 本身不原生同步主机与客户端剪贴板，推荐结合 Tailsc
   - **Windows 控制端代理排除**：若 Windows 端开启了 Mihomo/Clash，需配置进程直连与 Tailscale 网段排除（注意：`DOMAIN-SUFFIX,tailscale.com,DIRECT` 不要照搬到 `LTB16P` Linux 端，否则控制面连接会重新超时）：
     - `tun.route-exclude-address` 排除 `100.64.0.0/10`、`fd7a:115c:a1e0::/48`
     - 规则补充 `PROCESS-NAME,tailscaled.exe,DIRECT`、`PROCESS-NAME,tailscale-ipn.exe,DIRECT`、`IP-CIDR,100.64.0.0/10,DIRECT,no-resolve`
-  - **弱网临时缓解 / 兜底**：降低 Moonlight 码率至 `8 ~ 12 Mbps`、切为 `60 FPS`，纯写代码改用 SSH / Mosh；长期需要可自建低延迟私有 DERP。
+  - **弱网临时缓解 / 兜底**：降低 Moonlight 码率至 `8 ~ 12 Mbps`、切为 `60 FPS`，纯写代码改用 SSH / Mosh；长期需要可启用 `RACKVPS` 的 Peer Relay 后端（见下方 [中继后端（RACKVPS Tailscale Peer Relay）](#中继后端rackvps-tailscale-peer-relay)）。
 
 ### 2. Sunshine 提示 `Failed to gain CAP_SYS_ADMIN` / `Unable to find display or encoder`
 
@@ -305,6 +367,79 @@ niri msg output DP-1 on
 niri msg output eDP-1 mode 3200x2000@165.001
 niri msg output eDP-1 scale 1.5
 ```
+
+---
+
+## 中继后端（RACKVPS Tailscale Peer Relay）
+
+当控制端（例如手机热点 / 酒店严格对称 NAT）与家里 `LTB16P` 无法完成直连打洞时，可在 [`hosts/RACKVPS/default.nix`](../hosts/RACKVPS/default.nix) 启用 **Tailscale Peer Relay** 作为高频稳定的 UDP 中继后端。
+
+### 为什么选 Peer Relay（UDP `40000`）而不是传统 DERP（TCP `443`）
+
+- **纯 UDP 中继**：Peer Relay 走 UDP-over-UDP 转发，避免传统 DERP（TLS/TCP）在丢包时引发 TCP-over-TCP 队头阻塞与延迟抖动，更适合 Moonlight 串流；
+- **无需域名与 ACME 证书**：不依赖额外 DNS-only 子域名或 Let's Encrypt 证书，不会与 `RACKVPS` 现有 Nginx + Cloudflare Origin 证书冲突；
+- **免费额度与 ACL 受控**：Tailscale Free/Personal 套餐免费包含最多 2 个 Peer Relay 节点，且必须通过 Tailnet ACL `grants` 授权才允许中继流量。
+
+### 1. VPS 配置与部署
+
+[`hosts/RACKVPS/default.nix`](../hosts/RACKVPS/default.nix) 已配置：
+
+```nix
+mo.system.tailscale = {
+  enable = true;
+  autoStart = true;
+  relayServerPort = 40000;
+};
+```
+
+1. **在 `RACKVPS` 应用配置**：
+
+   ```bash
+   sudo nixos-rebuild switch --flake .#RACKVPS
+   ```
+
+   模块会自动放行入站 UDP `41641`（WireGuard）与 UDP `40000`（Peer Relay），并通过 `tailscaled-set.service` 自动执行 `tailscale set --relay-server-port=40000`。
+
+2. **放行云厂商安全组 / 防火墙**：在 RackVPS 控制台（如使用外部安全组）放行入站 **UDP `40000`** 与 **UDP `41641`**。
+
+3. **配置 Tailscale 控制台 ACL（Access Controls → JSON）**：
+
+   浏览器打开 Tailscale 官方管理后台 [Access Controls（https://login.tailscale.com/admin/acls）](https://login.tailscale.com/admin/acls) → **JSON editor**（云端控制面，改完保存后会自动下发到 `LTB16P`、`LTPT14P` 和 `RACKVPS` 全部节点），在现有策略中**合并**以下 `tagOwners` 与 `grants` 配置（注意保留原有的默认访问规则，不要整段覆盖掉正常设备互通权限）：
+
+   ```json
+   {
+     "tagOwners": {
+       "tag:peer-relay": ["autogroup:admin"]
+     },
+     "grants": [
+       {
+         "src": ["*"],
+         "dst": ["tag:peer-relay"],
+         "app": {
+           "tailscale.com/cap/relay": []
+         }
+       }
+     ]
+   }
+   ```
+
+4. **在 `RACKVPS` 首次登录并绑定 Tag**：
+
+   ```bash
+   sudo tailscale up --advertise-tags=tag:peer-relay
+   sudo systemctl restart tailscaled.service
+   ```
+
+### 2. 验证 Peer Relay 生效
+
+在 `LTB16P` 或 Windows `LTPT14P` 上执行：
+
+```bash
+tailscale status
+tailscale ping <对端-Tailscale-IP>
+```
+
+当直连失败触发中继时，路径应显示通过 `peer-relay`（而不是官方海外 `via DERP(sfo)`）。
 
 ---
 

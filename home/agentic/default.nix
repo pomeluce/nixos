@@ -27,7 +27,6 @@ let
 in
 {
   imports = [
-    ./akmux.nix
     ./antigravity.nix
     ./claude
     ./codex.nix

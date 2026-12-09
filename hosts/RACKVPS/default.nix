@@ -27,16 +27,6 @@
             forceSSL = true;
             root = "/srv/sites/akiron.dev";
           };
-          "mux.akiron.dev" = {
-            forceSSL = true;
-            locations."/" = {
-              proxyPass = "http://127.0.0.1:17322";
-              proxyWebsockets = true;
-              extraConfig = ''
-                proxy_read_timeout 3600s;
-              '';
-            };
-          };
         };
       };
 

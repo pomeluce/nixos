@@ -44,6 +44,7 @@ in
       };
       silent = inputs.silent-sddm.packages.${final.stdenv.hostPlatform.system}.default;
       noctalia = inputs.noctalia.packages.${final.stdenv.hostPlatform.system}.default;
+      akmux = inputs.akmux.packages.${final.stdenv.hostPlatform.system}.default;
       lib = prev.lib // myLib;
     }
     // (inputs.akpkgs.overlays.default final prev);

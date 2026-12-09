@@ -12,10 +12,7 @@ in
     username = lib.mkDefault "marcus";
     devspace = lib.mkDefault "/home/${username}/devspace";
 
-    agentic = {
-      enable = lib.mkDefault config.mo.profiles.dev.enable;
-      akmux.gui = lib.mkDefault false;
-    };
+    agentic.enable = lib.mkDefault config.mo.profiles.dev.enable;
 
     system = {
       # virtualisation defaults

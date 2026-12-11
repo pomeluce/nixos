@@ -6,28 +6,12 @@
 }:
 let
   agentic = config.mo.agentic;
-  codexVersion = lib.getVersion pkgs.codex;
 in
 lib.mkIf (agentic.enable && agentic.codex) {
   programs.codex = {
     enable = true;
     mutableSettings = true;
-    package = pkgs.symlinkJoin {
-      name = "codex-with-bubblewrap-${codexVersion}";
-      version = codexVersion;
-      paths = [ pkgs.codex ];
-      nativeBuildInputs = [
-        pkgs.makeWrapper
-      ];
-      postBuild = ''
-        wrapProgram $out/bin/codex \
-          --prefix PATH : ${
-            pkgs.lib.makeBinPath [
-              pkgs.bubblewrap
-            ]
-          }
-      '';
-    };
+    package = pkgs.llm-agents.codex;
     settings = {
       model_reasoning_effort = "high";
       default_permissions = "workspace-network";

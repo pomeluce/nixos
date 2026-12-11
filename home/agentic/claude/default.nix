@@ -11,6 +11,7 @@ lib.mkIf (agentic.enable && agentic.claude) {
   programs.claude-code = {
     enable = true;
     mutableSettings = true;
+    package = pkgs.llm-agents.claude-code;
     settings = {
       attribution = {
         commit = "";

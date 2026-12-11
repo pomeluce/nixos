@@ -206,14 +206,14 @@ Both `tailscaled.service` and `sunshine.service` default to `autoStart = false`,
 
 For full host (`LTB16P`) and Windows client setup, Moonlight shortcuts, SSH/Mosh usage, and troubleshooting, see [docs/remote.md](docs/remote.md).
 
-### Temporary USB HID access
+### Temporary USB HID access (`hidacl`)
 
-`hid-access` grants the calling user read/write access to connected USB HID nodes for browser tools such as keyboard configurators. It is packaged with `writeShellApplication` in the self-contained `system/tools/hid-access.nix` module, imported by `system/default.nix`.
+`hidacl` grants the calling user read/write access to connected USB HID nodes for browser tools such as keyboard configurators. It is packaged with `writeShellApplication` in the self-contained `system/tools/hidacl.nix` module, imported by `system/default.nix`.
 
 ```sh
-hid-access --list
-hid-access 3434:0123
-hid-access --revoke 3434:0123
+hidacl --list
+hidacl 3434:0123
+hidacl --revoke 3434:0123
 ```
 
 Run as your normal user; the command requests sudo authentication only for ACL changes. IDs must have four hexadecimal digits on each side and are case insensitive. All matching hidraw interfaces are included, including multiple physical devices sharing the same VID:PID. Bluetooth devices are excluded.

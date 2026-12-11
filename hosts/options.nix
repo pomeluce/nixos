@@ -31,7 +31,7 @@ in
     # --- host capability profiles ---
     profiles = {
       dev.enable = mkEnableOption "Development toolchains, runtimes, and devspace environment";
-      physical.enable = mkEnableOption "Physical machine hardware services (upower, fwupd, usbmuxd, hid-access, os-prober)";
+      physical.enable = mkEnableOption "Physical machine hardware services (upower, fwupd, usbmuxd, hidacl, os-prober)";
     };
 
     # --- agentic tools ---

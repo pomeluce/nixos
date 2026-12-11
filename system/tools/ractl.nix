@@ -14,7 +14,7 @@ in
   config = lib.mkIf (tsEnabled || sunshineEnabled) {
     environment.systemPackages = [
       (pkgs.writeShellApplication {
-        name = "remote-access";
+        name = "ractl";
         runtimeInputs = [
           pkgs.coreutils
           pkgs.systemd
@@ -35,10 +35,10 @@ in
           usage() {
             cat <<'EOF'
           Usage:
-            remote-access on
-            remote-access off
-            remote-access status
-            remote-access -h | --help
+            ractl on
+            ractl off
+            ractl status
+            ractl -h | --help
 
           Manage on-demand remote access services (Tailscale + Sunshine).
           Run as your normal user; tailscaled changes request sudo authentication internally.
@@ -70,7 +70,7 @@ in
 
           ensure_non_root() {
             if [[ "$EUID" -eq 0 ]]; then
-              echo "Run remote-access without sudo." >&2
+              echo "Run ractl without sudo." >&2
               exit 1
             fi
           }

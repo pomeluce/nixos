@@ -192,19 +192,19 @@ On initial Home Manager activation, `niri-initialize-layout --ensure` captures t
 
 `system/default.nix` is the system module entry point. It imports modules in several groups.
 
-### On-demand remote access (`remote-access`)
+### On-demand remote access (`ractl`)
 
-`system/tools/remote-access.nix` packages a `remote-access` wrapper when `mo.system.tailscale.enable` or `mo.system.sunshine.enable` is enabled:
+`system/tools/ractl.nix` packages a `ractl` wrapper when `mo.system.tailscale.enable` or `mo.system.sunshine.enable` is enabled:
 
 ```sh
-remote-access on      # Start tailscaled (keeping --accept-dns=false) and Sunshine
-remote-access off     # Stop Sunshine and tailscaled
-remote-access status  # Show service state, Tailscale IPv4, OpenSSH ports, and Mosh status
+ractl on      # Start tailscaled (keeping --accept-dns=false) and Sunshine
+ractl off     # Stop Sunshine and tailscaled
+ractl status  # Show service state, Tailscale IPv4, OpenSSH ports, and Mosh status
 ```
 
 Both `tailscaled.service` and `sunshine.service` default to `autoStart = false`, so they do not start on boot or login unless explicitly requested.
 
-For full host (`LTB16P`) and Windows client setup, Moonlight shortcuts, SSH/Mosh usage, and troubleshooting, see [docs/remote-access.md](docs/remote-access.md).
+For full host (`LTB16P`) and Windows client setup, Moonlight shortcuts, SSH/Mosh usage, and troubleshooting, see [docs/remote.md](docs/remote.md).
 
 ### Temporary USB HID access
 

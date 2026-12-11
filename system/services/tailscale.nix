@@ -18,7 +18,7 @@ in
       config.services.tailscale.interfaceName
     ];
 
-    # Do not auto-start on boot unless explicitly enabled; invoke via remote-access on/off.
+    # Do not auto-start on boot unless explicitly enabled; invoke via ractl on/off.
     systemd.services.tailscaled = {
       wantedBy = lib.mkIf (!ts.autoStart) (lib.mkForce [ ]);
       after = lib.optionals config.mo.system.mihomo [ "mihomo.service" ];

@@ -9,7 +9,7 @@
 - [`system/services/mihomo.nix`](../system/services/mihomo.nix) — TUN 模式下对 Tailscale 网段的路由与规则排除
 - [`system/services/others.nix`](../system/services/others.nix) — 仅公钥登录的 OpenSSH 与 Mosh 服务端
 - [`system/modules/opengl.nix`](../system/modules/opengl.nix) — Intel 核显视频编解码驱动（`intel-media-driver`、`vpl-gpu-rt`）
-- [`system/tools/remote-access.nix`](../system/tools/remote-access.nix) — `remote-access` 一键启停与状态检查工具
+- [`system/tools/ractl.nix`](../system/tools/ractl.nix) — `ractl` 一键启停与状态检查工具
 
 > 关于 NVIDIA 独显热直通与 Looking Glass 详情，见 [passthrough.md](./passthrough.md)。
 
@@ -36,7 +36,7 @@ LTB16P 被控端 (NixOS + Niri + Intel 核显 + Mihomo)
 
 ### 核心不变量
 
-1. **平时零后台占用（按需启停）**：`tailscaled.service` 与用户级 `sunshine.service` 均配置为 `autoStart = false`，开机或登录桌面不会自启，平时对内存、CPU、网络路由无任何影响；需要时通过 `remote-access on/off` 控制。
+1. **平时零后台占用（按需启停）**：`tailscaled.service` 与用户级 `sunshine.service` 均配置为 `autoStart = false`，开机或登录桌面不会自启，平时对内存、CPU、网络路由无任何影响；需要时通过 `ractl on/off` 控制。
 2. **不占用 NVIDIA 独显**：Sunshine 绑定 Intel 核显渲染节点（`/dev/dri/by-path/pci-0000:00:02.0-render`）走 VA-API 硬编，不触碰 NVIDIA 显卡，避免与 `libvirt` VFIO GPU 热直通的 `fuser -k -9 /dev/nvidia*` 冲突。
 3. **与 Mihomo TUN 模式共存**：`mihomo.nix` 在 `tun.route-exclude-address` 与分流 `rules` 中排除了 `100.64.0.0/10` 与 `fd7a:115c:a1e0::/48`，且 Tailscale 禁用 DNS 接管；同时由于 `tailscaled` 会给自身流量打 `fwmark 0x80000`（`ip rule` 优先级 `5210`，高于 Mihomo TUN 的 `9002`）从而绕过透明代理，`tailscale.nix` 在启用 `mo.system.mihomo` 时会自动为 `tailscaled` 注入 `HTTP_PROXY`/`HTTPS_PROXY=http://127.0.0.1:7890`（控制面 HTTPS 走 Mihomo 代理，WireGuard P2P UDP 仍直出物理网卡）。
 4. **安全边界**：`services.sunshine.openFirewall = false` 且 `programs.mosh.openFirewall = false`，仅信任 `tailscale0` 接口，不在局域网或公网暴露串流与 Mosh 端口。
@@ -140,10 +140,10 @@ mo.system = {
 2. **启动远程服务并登录 Tailscale**：
 
    ```bash
-   remote-access on
+   ractl on
    # 首次使用若提示未登录，按提示执行认证（保持 --accept-dns=false）：
    sudo tailscale up --accept-dns=false
-   remote-access status
+   ractl status
    ```
 
    记录输出中的 `Tailscale IPv4`（例如 `100.x.y.z`）。
@@ -158,9 +158,9 @@ mo.system = {
 以普通用户运行（不要带 `sudo` 包装，`tailscaled` 权限会在内部按需提权）：
 
 ```bash
-remote-access on      # 启动 tailscaled（自动设置 --accept-dns=false）与 sunshine.service
-remote-access status  # 查看 tailscaled / sunshine 状态、Tailscale IPv4、SSH 端口与 Mosh 状态
-remote-access off     # 停止 sunshine.service 与 tailscaled.service
+ractl on      # 启动 tailscaled（自动设置 --accept-dns=false）与 sunshine.service
+ractl status  # 查看 tailscaled / sunshine 状态、Tailscale IPv4、SSH 端口与 Mosh 状态
+ractl off     # 停止 sunshine.service 与 tailscaled.service
 ```
 
 ### 4. Sunshine 暴露的应用项说明
@@ -182,8 +182,8 @@ remote-access off     # 停止 sunshine.service 与 tailscaled.service
 3. **启动服务并锁屏**：
 
    ```bash
-   remote-access on
-   remote-access status
+   ractl on
+   ractl status
    ```
 
    确认 `tailscaled.service` 与 `sunshine.service` 均为 `active` 后，按 `Mod+Alt+L`（或执行 `noctalia msg session lock`）正常锁屏即可。
@@ -518,9 +518,9 @@ tailscale ping <对端-Tailscale-IP>
 
 ```bash
 # 远程服务总控与状态
-remote-access status
-remote-access on
-remote-access off
+ractl status
+ractl on
+ractl off
 
 # Tailscale 节点与打洞路径检查
 tailscale status

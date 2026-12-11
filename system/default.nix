@@ -51,7 +51,7 @@ in
 
     # 工具模块
     ./tools/hid-access.nix
-    ./tools/remote-access.nix
+    ./tools/ractl.nix
 
     # 外部模块
     "${inputs.nixos-wsl}/modules"

@@ -64,11 +64,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796313037,
-        "narHash": "sha256-63kx8RUFGXJRc8v8Ueg2VvntHlVeH8gYScuHMT0+5rc=",
+        "lastModified": 1797007187,
+        "narHash": "sha256-4+mq07bwEC5zkgOKkwQNXppgFvV/hpG/GUCfUZ7CcNk=",
         "owner": "pomeluce",
         "repo": "nvim",
-        "rev": "25ff68c1e59a494a8ac9ace8370902a289f3a135",
+        "rev": "3657ce8a95cc25f00d3d8035aaae351dd822f4de",
         "type": "github"
       },
       "original": {

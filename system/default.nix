@@ -50,7 +50,7 @@ in
     ./services/sunshine.nix
 
     # 工具模块
-    ./tools/hid-access.nix
+    ./tools/hidacl.nix
     ./tools/ractl.nix
 
     # 外部模块

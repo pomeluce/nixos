@@ -8,7 +8,7 @@
   config = lib.mkIf config.mo.profiles.physical.enable {
     environment.systemPackages = [
       (pkgs.writeShellApplication {
-        name = "hid-access";
+        name = "hidacl";
         runtimeInputs = [
           pkgs.acl
           pkgs.coreutils
@@ -19,9 +19,9 @@
           usage() {
             cat <<'EOF'
           Usage:
-            hid-access --list
-            hid-access VID:PID
-            hid-access --revoke VID:PID
+            hidacl --list
+            hidacl VID:PID
+            hidacl --revoke VID:PID
 
           Options:
             --list      List connected USB HID nodes
@@ -96,7 +96,7 @@
           target="''${BASH_REMATCH[1],,}:''${BASH_REMATCH[2],,}"
 
           if [[ "$EUID" -eq 0 ]]; then
-            echo "Run hid-access without sudo." >&2
+            echo "Run hidacl without sudo." >&2
             exit 1
           fi
 
@@ -125,7 +125,7 @@
             if [[ ! -c "$node" ]] ||
               ! usb_id="$(find_usb_id "/sys/class/hidraw/''${node##*/}")" ||
               [[ "$usb_id" != "$target" ]]; then
-              echo "Device changed or disconnected: $node; run hid-access again." >&2
+              echo "Device changed or disconnected: $node; run hidacl again." >&2
               exit 1
             fi
           done

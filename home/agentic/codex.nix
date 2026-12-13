@@ -11,7 +11,7 @@ lib.mkIf (agentic.enable && agentic.codex) {
   programs.codex = {
     enable = true;
     mutableSettings = true;
-    package = pkgs.llm-agents.codex;
+    package = pkgs.codex;
     settings = {
       model_reasoning_effort = "high";
       default_permissions = "workspace-network";

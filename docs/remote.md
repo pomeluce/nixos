@@ -1,6 +1,6 @@
 # 远程访问（Tailscale + Sunshine + Moonlight / SSH + Mosh）
 
-本文档记录出差场景下 **Windows 控制端** 远程连接 **NixOS 被控端（`LTB16P`，Niri Wayland + Intel/NVIDIA 双显卡）** 的完整配置与使用方案。
+本文档记录出差场景下 **Windows 控制端** 远程连接 **NixOS 被控端（`ltb16p`，Niri Wayland + Intel/NVIDIA 双显卡）** 的完整配置与使用方案。
 
 相关系统模块分布如下：
 
@@ -20,7 +20,7 @@ Windows 控制端 (Tailscale + Moonlight + Windows Terminal / WSL2)
          │
          │  Tailscale WireGuard P2P 加密隧道（仅经由 tailscale0）
          ▼
-LTB16P 被控端 (NixOS + Niri + Intel 核显 + Mihomo)
+ltb16p 被控端 (NixOS + Niri + Intel 核显 + Mihomo)
    ├── 图形开发通道：Sunshine（KMS 抓屏 + Intel VA-API 硬编）
    │        └── 适用于 Rust GUI 调试、浏览器、桌面交互，支持 Noctalia 锁屏直接解锁
    └── 终端/救命通道：OpenSSH（端口 22 / 2200）+ Mosh
@@ -51,7 +51,7 @@ LTB16P 被控端 (NixOS + Niri + Intel 核显 + Mihomo)
 
 ```text
 控制面：tailscaled ──(HTTPS/Noise, 仅交换密钥/NetMap/STUN)──▶ controlplane.tailscale.com
-数据面：LTPT14P ◄── 优先 P2P UDP (IPv6 / UDP 41641 打洞) ──▶ LTB16P
+数据面：ltpt14p ◄── 优先 P2P UDP (IPv6 / UDP 41641 打洞) ──▶ ltb16p
                    └─ 打洞失败 ─▶ 国内轻量云 Peer Relay (UDP 40000, 纯 UDP-over-UDP)
                                   └─ 不可达 ─▶ 官方 DERP (HTTPS/TCP 443 兜底)
 ```
@@ -105,11 +105,11 @@ Sunshine ──▶ /dev/dri/by-path/pci-0000:00:02.0-render (iHD_drv_video.so) �
 
 ---
 
-## 被控端（Host：`LTB16P` NixOS）
+## 被控端（Host：`ltb16p` NixOS）
 
 ### 1. Host 开关配置
 
-在 [`hosts/LTB16P/default.nix`](../hosts/LTB16P/default.nix) 的 `mo.system` 下已开启：
+在 [`hosts/ltb16p/default.nix`](../hosts/ltb16p/default.nix) 的 `mo.system` 下已开启：
 
 ```nix
 mo.system = {
@@ -126,7 +126,7 @@ mo.system = {
 可用选项定义见 [`hosts/options.nix`](../hosts/options.nix)：
 
 - `mo.system.tailscale.autoStart` / `mo.system.sunshine.autoStart`：默认为 `false`；若需长期固定开机自动就绪，可设为 `true`。
-- `mo.system.sunshine.primaryOutput`：指定单屏集中模式下保留的主显示输出（`LTB16P` 为 `"eDP-1"`），连入时自动关闭其他副屏，断开后自动恢复。
+- `mo.system.sunshine.primaryOutput`：指定单屏集中模式下保留的主显示输出（`ltb16p` 为 `"eDP-1"`），连入时自动关闭其他副屏，断开后自动恢复。
 - `mo.system.sunshine.settings`：可覆盖或补充 `services.sunshine.settings`（例如双屏模式下通过 `output_name` 指定默认抓取哪块屏）。
 
 ### 2. 首次初始化步骤
@@ -134,7 +134,7 @@ mo.system = {
 1. **应用 NixOS 配置**：
 
    ```bash
-   sudo nixos-rebuild switch --flake .#LTB16P
+   sudo nixos-rebuild switch --flake .#ltb16p
    ```
 
 2. **启动远程服务并登录 Tailscale**：
@@ -195,20 +195,20 @@ ractl off     # 停止 sunshine.service 与 tailscaled.service
 
 ### 1. 软件安装
 
-1. **Tailscale for Windows**：安装并登录与 `LTB16P` 相同的 Tailscale 账号。
+1. **Tailscale for Windows**：安装并登录与 `ltb16p` 相同的 Tailscale 账号。
 2. **Moonlight PC Client**：安装 Windows 版 Moonlight（用于图形界面与 Rust GUI 开发调试）。
-3. **Windows Terminal / WSL2（可选 `LTPT14P`）**：用于 SSH 与 Mosh 终端连接。
+3. **Windows Terminal / WSL2（可选 `ltpt14p`）**：用于 SSH 与 Mosh 终端连接。
 
 ### 2. 首次 Moonlight 配对
 
-1. 在 Windows 确认 Tailscale 已连接，能够看见 `LTB16P` 的 Tailscale IPv4（如 `100.x.y.z`）。
-2. 打开 Moonlight → 点击右上角 **Add PC** → 输入 `LTB16P` 的 Tailscale IPv4。
+1. 在 Windows 确认 Tailscale 已连接，能够看见 `ltb16p` 的 Tailscale IPv4（如 `100.x.y.z`）。
+2. 打开 Moonlight → 点击右上角 **Add PC** → 输入 `ltb16p` 的 Tailscale IPv4。
 3. 点击已添加的卡片会弹出 4 位 **PIN 码**。
-4. 在 `LTB16P` 本机浏览器打开 `https://localhost:47990` 进入 **PIN** 页面输入配对码并提交。
+4. 在 `ltb16p` 本机浏览器打开 `https://localhost:47990` 进入 **PIN** 页面输入配对码并提交。
    - 若人已在外地通过 SSH 远程配对，可在 Windows 端做本地端口转发后用浏览器打开 `https://localhost:47990`：
 
      ```bash
-     ssh -p 2200 -L 47990:127.0.0.1:47990 marcus@<LTB16P-Tailscale-IP>
+     ssh -p 2200 -L 47990:127.0.0.1:47990 marcus@<ltb16p-Tailscale-IP>
      ```
 
 ### 3. Moonlight 推荐设置（面向编码与 Rust GUI 开发）
@@ -238,16 +238,16 @@ ractl off     # 停止 sunshine.service 与 tailscaled.service
 
 对于日常编译、`cargo check`、跑测试、操作终端或服务恢复，直接走 SSH/Mosh 比串流更省流量、延迟更低。
 
-`LTB16P` 禁用密码登录（`PasswordAuthentication no`），由 [`home/ssh.nix`](../home/ssh.nix) 在执行 Home Manager 激活时自动将 `secrets/ssh.yaml` 中的 `id_ssh.pub` 幂等写入 `~/.ssh/authorized_keys`（同时保留手动追加的其他公钥）：
+`ltb16p` 禁用密码登录（`PasswordAuthentication no`），由 [`home/ssh.nix`](../home/ssh.nix) 在执行 Home Manager 激活时自动将 `secrets/ssh.yaml` 中的 `id_ssh.pub` 幂等写入 `~/.ssh/authorized_keys`（同时保留手动追加的其他公钥）：
 
-- **WSL2（`LTPT14P`）控制端**：Home Manager 已同步部署 `~/.ssh/id_ssh`，可直接使用；
-- **Windows 原生 PowerShell**：将同款 `id_ssh` 私钥放到 `%USERPROFILE%\.ssh\id_ssh`，或把 Windows 本机 `~/.ssh/id_ed25519.pub` 追加到 `LTB16P` 的 `~/.ssh/authorized_keys`。
+- **WSL2（`ltpt14p`）控制端**：Home Manager 已同步部署 `~/.ssh/id_ssh`，可直接使用；
+- **Windows 原生 PowerShell**：将同款 `id_ssh` 私钥放到 `%USERPROFILE%\.ssh\id_ssh`，或把 Windows 本机 `~/.ssh/id_ed25519.pub` 追加到 `ltb16p` 的 `~/.ssh/authorized_keys`。
 
-可在 Windows（或 WSL2 `LTPT14P`）的 `~/.ssh/config` 中增加一项（`LTB16P` OpenSSH 监听 `22` 与 `2200`，仅公钥认证）：
+可在 Windows（或 WSL2 `ltpt14p`）的 `~/.ssh/config` 中增加一项（`ltb16p` OpenSSH 监听 `22` 与 `2200`，仅公钥认证）：
 
 ```sshconfig
 Host ltb16p-remote
-    HostName <LTB16P-Tailscale-IP>
+    HostName <ltb16p-Tailscale-IP>
     Port 2200
     User marcus
     IdentityFile ~/.ssh/id_ssh
@@ -262,7 +262,7 @@ Host ltb16p-remote
 ssh ltb16p-remote
 
 # 2. 弱网 / 高铁 / 切 Wi-Fi 不断线（在 WSL2 或 Linux 控制端使用 Mosh）
-mosh --ssh="ssh -p 2200 -i ~/.ssh/id_ssh" marcus@<LTB16P-Tailscale-IP>
+mosh --ssh="ssh -p 2200 -i ~/.ssh/id_ssh" marcus@<ltb16p-Tailscale-IP>
 
 # 3. 本地端口转发（例如在 Windows 浏览器调试被控端运行的本地 Web/API 服务）
 ssh -N -L 8080:127.0.0.1:8080 ltb16p-remote
@@ -275,7 +275,7 @@ Moonlight 本身不原生同步主机与客户端剪贴板，推荐结合 Tailsc
 - **传输文件**：直接使用 `scp` / `rsync`：
 
   ```bash
-  scp -P 2200 ./local-file marcus@<LTB16P-Tailscale-IP>:~/downloads/
+  scp -P 2200 ./local-file marcus@<ltb16p-Tailscale-IP>:~/downloads/
   ```
 
 - **单向/快速传文本**：通过 SSH 管道读写 Wayland 剪贴板：
@@ -285,7 +285,7 @@ Moonlight 本身不原生同步主机与客户端剪贴板，推荐结合 Tailsc
   echo "some text" | ssh ltb16p-remote "WAYLAND_DISPLAY=wayland-1 wl-copy"
   ```
 
-- **图形双向剪贴板与文件（可选）**：`LTB16P` 已启用 `programs.kdeconnect.enable = true`；Windows 端安装 **KDE Connect** 后手动按 Tailscale IP 添加设备即可自动同步剪贴板。
+- **图形双向剪贴板与文件（可选）**：`ltb16p` 已启用 `programs.kdeconnect.enable = true`；Windows 端安装 **KDE Connect** 后手动按 Tailscale IP 添加设备即可自动同步剪贴板。
 
 ---
 
@@ -309,8 +309,8 @@ Moonlight 本身不原生同步主机与客户端剪贴板，推荐结合 Tailsc
 
 - 若显示 `direct <IP>:<PORT>`，说明已 P2P UDP 打洞直连。
 - 若持续显示 `via DERP(...)` 且延迟高（如 >500ms）或伴随丢包，Moonlight 常在启动串流时报错 **RTSP handshake（TCP 48010 / UDP 48000 / UDP 48010）**，同时 Sunshine 日志会出现 `Initial Ping Timeout`：
-  - **被控端路由器（治本）**：在家里路由器开启 **IPv6**（使 `LTB16P` 获取全局 IPv6 地址，与手机热点/公网 IPv6 直连）或开启 **UPnP / UDP `41641` 端口转发** 给 `LTB16P`，这样即使控制端处于手机热点等对称 NAT（`MappingVariesByDestIP: true`）也能直连。
-  - **Windows 控制端代理排除**：若 Windows 端开启了 Mihomo/Clash，需配置进程直连与 Tailscale 网段排除（注意：`DOMAIN-SUFFIX,tailscale.com,DIRECT` 不要照搬到 `LTB16P` Linux 端，否则控制面连接会重新超时）：
+  - **被控端路由器（治本）**：在家里路由器开启 **IPv6**（使 `ltb16p` 获取全局 IPv6 地址，与手机热点/公网 IPv6 直连）或开启 **UPnP / UDP `41641` 端口转发** 给 `ltb16p`，这样即使控制端处于手机热点等对称 NAT（`MappingVariesByDestIP: true`）也能直连。
+  - **Windows 控制端代理排除**：若 Windows 端开启了 Mihomo/Clash，需配置进程直连与 Tailscale 网段排除（注意：`DOMAIN-SUFFIX,tailscale.com,DIRECT` 不要照搬到 `ltb16p` Linux 端，否则控制面连接会重新超时）：
     - `tun.route-exclude-address` 排除 `100.64.0.0/10`、`fd7a:115c:a1e0::/48`
     - 规则补充 `PROCESS-NAME,tailscaled.exe,DIRECT`、`PROCESS-NAME,tailscale-ipn.exe,DIRECT`、`IP-CIDR,100.64.0.0/10,DIRECT,no-resolve`
   - **弱网临时缓解 / 兜底**：降低 Moonlight 码率至 `8 ~ 12 Mbps`、切为 `60 FPS`，纯写代码改用 SSH / Mosh；长期需要可部署国内轻量云的 Peer Relay 后端（见下方 [中继后端（国内轻量云 Tailscale Peer Relay）](#中继后端国内轻量云-tailscale-peer-relay)）。
@@ -330,7 +330,7 @@ systemctl --user restart sunshine.service
 通常是因为离家前误触了 `Mod+Shift+P`（DPMS 断开了显示器输出）或 Sunshine 用户服务异常：
 
 ```bash
-# 通过 SSH 登录 LTB16P 唤醒显示器并检查 Sunshine
+# 通过 SSH 登录 ltb16p 唤醒显示器并检查 Sunshine
 sock="$(ls -1 /run/user/$(id -u)/niri.*.sock | head -n1)"
 NIRI_SOCKET="$sock" niri msg action power-on-monitors
 systemctl --user restart sunshine.service
@@ -338,13 +338,13 @@ systemctl --user restart sunshine.service
 
 ### 4. 双屏环境下 Sunshine 默认抓到了不想看的屏幕
 
-`LTB16P` 当前同时连接内置屏（`eDP-1`）与外接 4K 屏（`DP-1`）时，可查看 Sunshine 识别到的 KMS 输出编号：
+`ltb16p` 当前同时连接内置屏（`eDP-1`）与外接 4K 屏（`DP-1`）时，可查看 Sunshine 识别到的 KMS 输出编号：
 
 ```bash
 journalctl --user -u sunshine.service -n 100 --no-pager | grep -iE 'output|display|crtc'
 ```
 
-然后在 `hosts/LTB16P/default.nix` 的 `mo.system.sunshine.settings` 中固定目标屏幕索引（例如 `output_name = 0;` 或 `1;`），重新 `nixos-rebuild switch` 即可。
+然后在 `hosts/ltb16p/default.nix` 的 `mo.system.sunshine.settings` 中固定目标屏幕索引（例如 `output_name = 0;` 或 `1;`），重新 `nixos-rebuild switch` 即可。
 
 ### 5. 串流时 CPU 占用飙高（疑似回退软编）
 
@@ -359,7 +359,7 @@ journalctl --user -u sunshine.service -n 100 --no-pager | grep -iE 'vaapi|encode
 
 ### 6. `keyd` 键位双重映射
 
-`LTB16P` 配置了 `keyd`（默认不自启，见 [`system/services/keyd.nix`](../system/services/keyd.nix)）。如果远程前在主机手动启动了 `keyd`，且 Windows 控制端自身也做过 `CapsLock ↔ Esc` 映射，可能出现连续两次改键。远程期间建议只在一端保留映射（通常临时关闭一端即可）。
+`ltb16p` 配置了 `keyd`（默认不自启，见 [`system/services/keyd.nix`](../system/services/keyd.nix)）。如果远程前在主机手动启动了 `keyd`，且 Windows 控制端自身也做过 `CapsLock ↔ Esc` 映射，可能出现连续两次改键。远程期间建议只在一端保留映射（通常临时关闭一端即可）。
 
 ### 7. 异常断线后分辨率或副屏状态未恢复
 
@@ -377,7 +377,7 @@ niri msg output eDP-1 scale 1.5
 
 常见原因与系统侧优化如下：
 
-- **被控端 Wi-Fi 省电丢信标断线**：Intel 无线网卡（`iwlwifi` / `iwlmvm`）在持续高码率 UDP 推流下易出现 `missed_beacons` 触发 AP 重连。[`system/default.nix`](../system/default.nix) 已关闭物理机 `NetworkManager` Wi-Fi 省电并设置 `options iwlmvm power_scheme=1`（需重建后重启或重载 `iwlmvm` 生效）；长期出差仍强烈建议为 `LTB16P` **插有线网线**。
+- **被控端 Wi-Fi 省电丢信标断线**：Intel 无线网卡（`iwlwifi` / `iwlmvm`）在持续高码率 UDP 推流下易出现 `missed_beacons` 触发 AP 重连。[`system/default.nix`](../system/default.nix) 已关闭物理机 `NetworkManager` Wi-Fi 省电并设置 `options iwlmvm power_scheme=1`（需重建后重启或重载 `iwlmvm` 生效）；长期出差仍强烈建议为 `ltb16p` **插有线网线**。
 - **Tailscale 中继重探 / 弱网抖动触发 10s 超时**：[`system/services/sunshine.nix`](../system/services/sunshine.nix) 已将 `ping_timeout` 调整为 `30000`（30 秒），避免短暂路径重探测直接断开会话。
 - **码率超出移动热点稳态带宽**：使用手机热点 + Peer Relay 时，建议在 Moonlight 将码率控制在 **10~15 Mbps**（高于 20 Mbps 容易在热点缓冲满后引发连续丢包与掉线）。
 
@@ -391,7 +391,7 @@ journalctl -k --since "10 minutes ago" --no-pager | grep -E 'missed_beacons|Conn
 
 ## 中继后端（国内轻量云 Tailscale Peer Relay）
 
-当控制端（例如手机热点 / 酒店严格对称 NAT）与家里 `LTB16P` 无法完成直连打洞时，可在**国内低延迟轻量云服务器**（如阿里云轻量应用服务器，选大陆地域 + 较高峰值带宽）启用 **Tailscale Peer Relay** 作为中继后端。不要使用海外 VPS（如 `RACKVPS`）充当主力中继，否则国内往返延迟通常超过 400ms。
+当控制端（例如手机热点 / 酒店严格对称 NAT）与家里 `ltb16p` 无法完成直连打洞时，可在**国内低延迟轻量云服务器**（如阿里云轻量应用服务器，选大陆地域 + 较高峰值带宽）启用 **Tailscale Peer Relay** 作为中继后端。不要使用海外 VPS（如 `rackvps`）充当主力中继，否则国内往返延迟通常超过 400ms。
 
 ### 为什么选 Peer Relay（UDP `40000`）而不是传统 DERP（TCP `443`）
 
@@ -431,10 +431,10 @@ journalctl -k --since "10 minutes ago" --no-pager | grep -E 'missed_beacons|Conn
 
 3. **安装 Tailscale（若服务器无法直连 `tailscale.com`）**：
 
-   从 `LTB16P` 通过 SSH 反向转发本地 Mihomo 代理（`127.0.0.1:7890`）完成安装：
+   从 `ltb16p` 通过 SSH 反向转发本地 Mihomo 代理（`127.0.0.1:7890`）完成安装：
 
    ```bash
-   # 在 LTB16P 上带反向代理登录轻量云
+   # 在 ltb16p 上带反向代理登录轻量云
    ssh -R 7890:127.0.0.1:7890 root@<轻量云公网IP>
 
    # 在轻量云终端临时走代理安装后清理 apt 代理配置
@@ -454,7 +454,7 @@ journalctl -k --since "10 minutes ago" --no-pager | grep -E 'missed_beacons|Conn
 
 ### 2. 验证 Peer Relay 生效
 
-在 `LTB16P` 或 Windows `LTPT14P` 上执行：
+在 `ltb16p` 或 Windows `ltpt14p` 上执行：
 
 ```bash
 tailscale status

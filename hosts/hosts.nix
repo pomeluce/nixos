@@ -1,16 +1,12 @@
 [
+  { host = "ltb16p"; }
   {
-    host = "LTB16P";
-    extraOSModules = [ ./LTB16P/hardware-configuration.nix ];
-  }
-  {
-    host = "LTPT14P";
+    host = "ltpt14p";
     extraOSModules = [ { nixpkgs.hostPlatform = "x86_64-linux"; } ];
   }
   {
-    host = "RACKVPS";
+    host = "rackvps";
     extraOSModules = [
-      ./RACKVPS/hardware-configuration.nix
       {
         # 安装所有终端 terminfo 条目(如 xterm-ghostty),
         # 避免 SSH 登录时 "unknown terminal type" 错误.

@@ -16,7 +16,7 @@
 
 ## 启用
 
-在 host 配置（如 `hosts/LTB16P/default.nix`）开启：
+在 host 配置（如 `hosts/ltb16p/default.nix`）开启：
 
 ```nix
 mo.system.virt.enable = true;
@@ -32,7 +32,7 @@ mo.system.virt.enable = true;
 rebuild 生效：
 
 ```bash
-sudo nixos-rebuild switch --flake .#LTB16P
+sudo nixos-rebuild switch --flake .#ltb16p
 ```
 
 ## 网络

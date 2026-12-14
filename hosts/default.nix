@@ -14,6 +14,9 @@ let
       extraHomeArgs ? { },
       ...
     }:
+    let
+      hdc = ./${host}/hardware-configuration.nix;
+    in
     {
       nixosConfigurations.${host} = nixpkgs.lib.nixosSystem {
         specialArgs = {
@@ -26,15 +29,18 @@ let
         }
         // extraOSArgs;
 
-        modules = extraOSModules ++ [
-          ./options.nix
-          ../nix
-          ./${host}
-          ../system
-          inputs.sops-nix.nixosModules.sops
-          inputs.elegant-grub2.nixosModules.default
-          # inputs.home-manager.nixosModules.home-manager
-        ];
+        modules =
+          nixpkgs.lib.optional (builtins.pathExists hdc) hdc
+          ++ extraOSModules
+          ++ [
+            ./options.nix
+            ../nix
+            ./${host}
+            ../system
+            inputs.sops-nix.nixosModules.sops
+            inputs.elegant-grub2.nixosModules.default
+            # inputs.home-manager.nixosModules.home-manager
+          ];
       };
 
       homeConfigurations."${host}" = inputs.home-manager.lib.homeManagerConfiguration {

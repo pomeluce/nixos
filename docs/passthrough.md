@@ -80,7 +80,7 @@ ls -l /dev/dri/by-path/
 # pci-0000:01:00.0-render -> ../renderD129
 ```
 
-在 host 配置（如 `hosts/LTB16P/default.nix`）设 `niri.debug`：
+在 host 配置（如 `hosts/ltb16p/default.nix`）设 `niri.debug`：
 
 ```nix
 programs.niri.debug = ''

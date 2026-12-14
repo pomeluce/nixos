@@ -1,21 +1,21 @@
 keys:
-  - &LTB16P age1z7rdc65jec4erm5jq2w9tu7udnym3yrvpwmsdmep6pgcd8qjpeps96ax9x
-  - &RACKVPS age1sd2u04wm04mh5sfhr3nljcz90eugqkccaf9jnfhm04y4mx7wj3ys6h36nh
-  - &LTPT14P age1tc7v396tedhjjqhuhytgh2n3jdv9f8nugkrdp65dlhzzd3cmacuq8lccg2
+  - &ltb16p age1z7rdc65jec4erm5jq2w9tu7udnym3yrvpwmsdmep6pgcd8qjpeps96ax9x
+  - &rackvps age1sd2u04wm04mh5sfhr3nljcz90eugqkccaf9jnfhm04y4mx7wj3ys6h36nh
+  - &ltpt14p age1tc7v396tedhjjqhuhytgh2n3jdv9f8nugkrdp65dlhzzd3cmacuq8lccg2
 creation_rules:
   - path_regex: ^secrets/(home|ssh|ai|google|vps)\.yaml$
     key_groups:
       - age:
-          - *LTB16P
-          - *LTPT14P
+          - *ltb16p
+          - *ltpt14p
   - path_regex: ^secrets/ssl\.yaml$
     key_groups:
       - age:
-          - *LTB16P
-          - *RACKVPS
+          - *ltb16p
+          - *rackvps
   - path_regex: ^secrets/.*\.yaml$
     key_groups:
       - age:
-          - *LTB16P
-          - *RACKVPS
-          - *LTPT14P
+          - *ltb16p
+          - *rackvps
+          - *ltpt14p

@@ -27,9 +27,9 @@ Key characteristics:
 │   ├── default.nix        # Host factory for NixOS + Home Manager outputs
 │   ├── options.nix        # Custom mo.* option schema
 │   ├── common.nix         # Shared defaults for all hosts
-│   ├── LTB16P/            # Laptop / desktop host
-│   ├── LTPT14P/           # Workstation / WSL-oriented host
-│   └── RACKVPS/           # Server / VPS host
+│   ├── ltb16p/            # Laptop / desktop host
+│   ├── ltpt14p/           # Workstation / WSL-oriented host
+│   └── rackvps/           # Server / VPS host
 ├── home/                  # Home Manager modules
 │   ├── default.nix        # Home Manager module entry point
 │   ├── ssh.nix            # SSH config and SSH key activation
@@ -65,11 +65,11 @@ For each host, `hosts/default.nix` creates:
 
 The common pattern is:
 
-1. `hosts/hosts.nix` declares which hosts exist and which extra hardware/system modules they need.
-2. `hosts/default.nix` maps that list into flake outputs.
+1. `hosts/hosts.nix` declares which hosts exist and any extra system/home modules they need.
+2. `hosts/default.nix` maps that list into flake outputs and automatically imports `hosts/<host>/hardware-configuration.nix` when present.
 3. `hosts/options.nix` defines the custom `mo.*` option namespace.
 4. `hosts/common.nix` provides shared defaults.
-5. `hosts/<HOST>/default.nix` overrides per-host behavior.
+5. `hosts/<host>/default.nix` overrides per-host behavior.
 6. `system/default.nix` imports system modules and services.
 7. `home/default.nix` imports Home Manager modules.
 
@@ -90,11 +90,11 @@ The flake also exposes:
 
 | Host      | Role                            | Notes                                               |
 | --------- | ------------------------------- | --------------------------------------------------- |
-| `LTB16P`  | Laptop / desktop host           | Full desktop-oriented configuration.                |
-| `LTPT14P` | Workstation / WSL-oriented host | Lightweight workstation-style host entry.           |
-| `RACKVPS` | Server / VPS host               | Server-focused configuration with desktop disabled. |
+| `ltb16p`  | Laptop / desktop host           | Full desktop-oriented configuration.                |
+| `ltpt14p` | Workstation / WSL-oriented host | Lightweight workstation-style host entry.           |
+| `rackvps` | Server / VPS host               | Server-focused configuration with desktop disabled. |
 
-Host definitions live in `hosts/<HOST>/default.nix`. Hardware configuration files are included where needed through `hosts/hosts.nix`.
+Host definitions live in `hosts/<host>/default.nix`. When `hosts/<host>/hardware-configuration.nix` exists, `hosts/default.nix` automatically imports it for NixOS.
 
 ## Common Commands
 
@@ -204,7 +204,7 @@ ractl status  # Show service state, Tailscale IPv4, OpenSSH ports, and Mosh stat
 
 Both `tailscaled.service` and `sunshine.service` default to `autoStart = false`, so they do not start on boot or login unless explicitly requested.
 
-For full host (`LTB16P`) and Windows client setup, Moonlight shortcuts, SSH/Mosh usage, and troubleshooting, see [docs/remote.md](docs/remote.md).
+For full host (`ltb16p`) and Windows client setup, Moonlight shortcuts, SSH/Mosh usage, and troubleshooting, see [docs/remote.md](docs/remote.md).
 
 ### Temporary USB HID access (`hidacl`)
 
@@ -384,16 +384,16 @@ Secrets are split by category under `secrets/`:
 
 | File                    | Purpose                              | Recipients                  |
 | ----------------------- | ------------------------------------ | --------------------------- |
-| `secrets/home.yaml`     | Home Manager scoped secrets.         | `LTB16P`, `LTPT14P`         |
-| `secrets/ssh.yaml`      | SSH private/public key material.     | `LTB16P`, `LTPT14P`         |
-| `secrets/ai.yaml`       | AI/API provider keys.                | `LTB16P`, `LTPT14P`         |
-| `secrets/google.yaml`   | Google API / OAuth for Chromium.     | `LTB16P`, `LTPT14P`         |
-| `secrets/vps.yaml`      | VPS connection values.               | `LTB16P`, `LTPT14P`         |
-| `secrets/ssl.yaml`      | Cloudflare Origin TLS cert and key.  | `LTB16P`, `RACKVPS`         |
-| `secrets/system.yaml`   | System-level secrets.                | `LTB16P`, `RACKVPS`, `LTPT14P` |
-| `secrets/postgres.yaml` | PostgreSQL secrets.                  | `LTB16P`, `RACKVPS`, `LTPT14P` |
+| `secrets/home.yaml`     | Home Manager scoped secrets.         | `ltb16p`, `ltpt14p`         |
+| `secrets/ssh.yaml`      | SSH private/public key material.     | `ltb16p`, `ltpt14p`         |
+| `secrets/ai.yaml`       | AI/API provider keys.                | `ltb16p`, `ltpt14p`         |
+| `secrets/google.yaml`   | Google API / OAuth for Chromium.     | `ltb16p`, `ltpt14p`         |
+| `secrets/vps.yaml`      | VPS connection values.               | `ltb16p`, `ltpt14p`         |
+| `secrets/ssl.yaml`      | Cloudflare Origin TLS cert and key.  | `ltb16p`, `rackvps`         |
+| `secrets/system.yaml`   | System-level secrets.                | `ltb16p`, `rackvps`, `ltpt14p` |
+| `secrets/postgres.yaml` | PostgreSQL secrets.                  | `ltb16p`, `rackvps`, `ltpt14p` |
 
-`.sops.yaml` applies host-scoped creation rules under `secrets/`, isolating workstation-only credentials (`home`, `ssh`, `ai`, `google`, `vps`) from the public `RACKVPS` server.
+`.sops.yaml` applies host-scoped creation rules under `secrets/`, isolating workstation-only credentials (`home`, `ssh`, `ai`, `google`, `vps`) from the public `rackvps` server.
 
 ### Add a new machine or age recipient
 
@@ -554,19 +554,18 @@ nix develop
 1. Create a host directory:
 
    ```sh
-   mkdir -p hosts/<HOST>
+   mkdir -p hosts/<host>
    ```
 
-2. Add `hosts/<HOST>/default.nix` with host-specific `mo.*` values.
+2. Add `hosts/<host>/default.nix` with host-specific `mo.*` values.
 
-3. Add `hosts/<HOST>/hardware-configuration.nix` if the host needs a hardware config imported by NixOS.
+3. Add `hosts/<host>/hardware-configuration.nix` if the host needs a hardware config (`hosts/default.nix` imports it automatically when present).
 
 4. Register the host in `hosts/hosts.nix`:
 
    ```nix
    {
-     host = "<HOST>";
-     extraOSModules = [ ./<HOST>/hardware-configuration.nix ];
+     host = "<host>";
    }
    ```
 
@@ -574,7 +573,7 @@ nix develop
 
    ```nix
    {
-     host = "<HOST>";
+     host = "<host>";
      extraOSModules = [ { nixpkgs.hostPlatform = "x86_64-linux"; } ];
    }
    ```
@@ -590,14 +589,14 @@ nix develop
 6. Add the new files to Git before evaluating the flake:
 
    ```sh
-   git add hosts/<HOST>
+   git add hosts/<host>
    ```
 
 7. Verify the new host:
 
    ```sh
-   nix eval .#homeConfigurations.<HOST>.activationPackage.drvPath
-   nixos-rebuild dry-build --flake .#<HOST>
+   nix eval .#homeConfigurations.<host>.activationPackage.drvPath
+   nixos-rebuild dry-build --flake .#<host>
    ```
 
 ## Maintenance Workflow

@@ -238,19 +238,20 @@ ractl off     # 停止 sunshine.service 与 tailscaled.service
 
 对于日常编译、`cargo check`、跑测试、操作终端或服务恢复，直接走 SSH/Mosh 比串流更省流量、延迟更低。
 
-`ltb16p` 禁用密码登录（`PasswordAuthentication no`），由 [`home/ssh.nix`](../home/ssh.nix) 在执行 Home Manager 激活时自动将 `secrets/ssh.yaml` 中的 `id_ssh.pub` 幂等写入 `~/.ssh/authorized_keys`（同时保留手动追加的其他公钥）：
+`ltb16p` 禁用密码登录（`PasswordAuthentication no`），由 [`home/ssh.nix`](../home/ssh.nix) 在执行 Home Manager 激活时自动将 `/run/secrets/ID_SSH_PUB` 部署为 `~/.ssh/id_ssh.pub`，并幂等写入 `~/.ssh/authorized_keys`（同时保留手动追加的其他公钥）；**`id_ssh` 私钥不落盘**，仅保存在 `/run/secrets/ID_SSH`（`root:root 0400`），发起连接前需先执行 `sshctl unlock` 将其载入内存 `ssh-agent`：
 
-- **WSL2（`ltpt14p`）控制端**：Home Manager 已同步部署 `~/.ssh/id_ssh`，可直接使用；
+- **WSL2（`ltpt14p`）控制端**：Home Manager 部署 `~/.ssh/id_ssh.pub` 与 `~/.ssh/config`，连接前先运行 `sshctl unlock`（默认 `-c -t 1h` 配合 Windows 弹窗确认，用完可执行 `sshctl lock` 立即清空）；
 - **Windows 原生 PowerShell**：将同款 `id_ssh` 私钥放到 `%USERPROFILE%\.ssh\id_ssh`，或把 Windows 本机 `~/.ssh/id_ed25519.pub` 追加到 `ltb16p` 的 `~/.ssh/authorized_keys`。
 
-可在 Windows（或 WSL2 `ltpt14p`）的 `~/.ssh/config` 中增加一项（`ltb16p` OpenSSH 监听 `22` 与 `2200`，仅公钥认证）：
+可在 Windows（或 WSL2 `ltpt14p`）的 `~/.ssh/config` 中增加一项（`ltb16p` OpenSSH 监听 `22` 与 `2200`，仅公钥认证；Linux/WSL2 控制端使用 `~/.ssh/id_ssh.pub` + `IdentitiesOnly yes` 匹配内存中的 `ssh-agent` 密钥）：
 
 ```sshconfig
 Host ltb16p-remote
     HostName <ltb16p-Tailscale-IP>
     Port 2200
     User marcus
-    IdentityFile ~/.ssh/id_ssh
+    IdentityFile ~/.ssh/id_ssh.pub
+    IdentitiesOnly yes
     ServerAliveInterval 30
     ServerAliveCountMax 3
 ```
@@ -258,11 +259,14 @@ Host ltb16p-remote
 常用连接方式：
 
 ```bash
+# 0. 解锁内存 SSH 密钥（Linux/WSL2 控制端首次连接前执行）
+sshctl unlock
+
 # 1. 标准 SSH 连接
 ssh ltb16p-remote
 
 # 2. 弱网 / 高铁 / 切 Wi-Fi 不断线（在 WSL2 或 Linux 控制端使用 Mosh）
-mosh --ssh="ssh -p 2200 -i ~/.ssh/id_ssh" marcus@<ltb16p-Tailscale-IP>
+mosh --ssh="ssh -p 2200 -i ~/.ssh/id_ssh.pub -o IdentitiesOnly=yes" marcus@<ltb16p-Tailscale-IP>
 
 # 3. 本地端口转发（例如在 Windows 浏览器调试被控端运行的本地 Web/API 服务）
 ssh -N -L 8080:127.0.0.1:8080 ltb16p-remote

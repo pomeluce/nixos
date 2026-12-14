@@ -52,6 +52,8 @@ in
     # 工具模块
     ./tools/hidacl.nix
     ./tools/ractl.nix
+    ./tools/sopsctl.nix
+    ./tools/sshctl.nix
 
     # 外部模块
     "${inputs.nixos-wsl}/modules"

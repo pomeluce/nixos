@@ -6,6 +6,18 @@
 let
   mo = config.mo;
   chromiumEnabled = mo.desktop.enable && mo.programs.chromium.enable;
+  sshPrivSecret = {
+    sopsFile = ../../secrets/ssh.yaml;
+    mode = "0400";
+    owner = "root";
+    group = "root";
+  };
+  sshPubSecret = {
+    sopsFile = ../../secrets/ssh.yaml;
+    mode = "0444";
+    owner = "root";
+    group = "root";
+  };
 in
 {
   sops = {
@@ -14,6 +26,12 @@ in
       generateKey = true;
       keyFile = "/etc/ssh/age/keys.txt";
     };
+
+    # 高危 SSH 私钥仅在内存 tmpfs 解密且仅 root 可读, 由 sshctl unlock 注入用户 ssh-agent
+    secrets.ID_GITHUB = lib.mkIf mo.programs.ssh.enableKey sshPrivSecret;
+    secrets.ID_SSH = lib.mkIf mo.programs.ssh.enableKey sshPrivSecret;
+    secrets.ID_GITHUB_PUB = lib.mkIf mo.programs.ssh.enableKey sshPubSecret;
+    secrets.ID_SSH_PUB = lib.mkIf mo.programs.ssh.enableKey sshPubSecret;
 
     secrets.ACCESS_TOKEN = {
       mode = "0400";

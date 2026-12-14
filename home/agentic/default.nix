@@ -31,6 +31,7 @@ in
     ./claude
     ./codex.nix
     ./pi.nix
+    ./sandbox.nix
   ];
 
   home.activation = lib.mkMerge [

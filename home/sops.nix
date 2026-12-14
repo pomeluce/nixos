@@ -3,23 +3,30 @@ let
   mo = config.mo;
 in
 {
-  sops = {
-    defaultSopsFile = ../secrets/home.yaml;
-    age = {
-      generateKey = true;
-      keyFile = "/etc/ssh/age/keys.txt";
+  config = lib.mkIf mo.programs.ssh.enableHost {
+    home.sessionVariables = {
+      SOPS_AGE_KEY_FILE = "${config.home.homeDirectory}/.config/sops/age/user-keys.txt";
     };
 
-    secrets.ID_GITHUB = lib.mkIf mo.programs.ssh.enableKey { sopsFile = ../secrets/ssh.yaml; };
-    secrets.ID_GITHUB_PUB = lib.mkIf mo.programs.ssh.enableKey { sopsFile = ../secrets/ssh.yaml; };
-    secrets.ID_SOPS = lib.mkIf mo.programs.ssh.enableKey { sopsFile = ../secrets/ssh.yaml; };
-    secrets.ID_SOPS_PUB = lib.mkIf mo.programs.ssh.enableKey { sopsFile = ../secrets/ssh.yaml; };
-    secrets.ID_SSH = lib.mkIf mo.programs.ssh.enableKey { sopsFile = ../secrets/ssh.yaml; };
-    secrets.ID_SSH_PUB = lib.mkIf mo.programs.ssh.enableKey { sopsFile = ../secrets/ssh.yaml; };
+    sops = {
+      defaultSopsFile = ../secrets/home.yaml;
+      age = {
+        generateKey = false;
+        keyFile = "${config.home.homeDirectory}/.config/sops/age/user-keys.txt";
+      };
 
-    secrets.VPS_ALIYUN_IP = lib.mkIf mo.programs.ssh.enableHost { sopsFile = ../secrets/vps.yaml; };
-    secrets.VPS_ALIYUN_PORT = lib.mkIf mo.programs.ssh.enableHost { sopsFile = ../secrets/vps.yaml; };
-    secrets.VPS_RACK_IP = lib.mkIf mo.programs.ssh.enableHost { sopsFile = ../secrets/vps.yaml; };
-    secrets.VPS_RACK_PORT = lib.mkIf mo.programs.ssh.enableHost { sopsFile = ../secrets/vps.yaml; };
+      secrets.VPS_ALIYUN_IP = {
+        sopsFile = ../secrets/vps.yaml;
+      };
+      secrets.VPS_ALIYUN_PORT = {
+        sopsFile = ../secrets/vps.yaml;
+      };
+      secrets.VPS_RACK_IP = {
+        sopsFile = ../secrets/vps.yaml;
+      };
+      secrets.VPS_RACK_PORT = {
+        sopsFile = ../secrets/vps.yaml;
+      };
+    };
   };
 }

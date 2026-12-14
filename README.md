@@ -186,11 +186,20 @@ On initial Home Manager activation, `niri-initialize-layout --ensure` captures t
 
 ### Devspace environment
 
-`home/devspace.nix` owns directory creation, `DEVSPACE`, `GRADLE_USER_HOME`, `PNPM_HOME`, `CARGO_HOME`, `GOPATH`, `GOBIN`, and the user executable search paths. These values are part of the Home Manager configuration and can be updated independently of NixOS. Changing `mo.devspace` changes the declared paths; it does not migrate existing files. `EDITOR`, `VISUAL`, `PYTHON`, and `SOPS_AGE_KEY_FILE` remain system settings.
+`home/devspace.nix` owns directory creation, `DEVSPACE`, `GRADLE_USER_HOME`, `PNPM_HOME`, `CARGO_HOME`, `GOPATH`, `GOBIN`, and the user executable search paths. These values are part of the Home Manager configuration and can be updated independently of NixOS. Changing `mo.devspace` changes the declared paths; it does not migrate existing files. `EDITOR`, `VISUAL`, and `PYTHON` remain system settings. `SOPS_AGE_KEY_FILE` is no longer set system-wide: Home Manager sets it to `~/.config/sops/age/user-keys.txt` when host secrets are enabled, while root-scoped secret editing uses `sopsctl`.
 
 ## System Modules
 
 `system/default.nix` is the system module entry point. It imports modules in several groups.
+
+### In-memory SSH control (`sshctl`) & root SOPS (`sopsctl`)
+
+`system/tools/sshctl.nix` and `system/tools/sopsctl.nix` decouple high-privilege secrets from normal user processes:
+
+- `sshctl unlock [-t | --ttl <duration>]` — verifies the user's `ssh-agent.service` socket, process UID, `openssh` binary path, and non-dumpable `/proc/<pid>/{mem,environ}` ownership (`root:root`) under `sudo`, then loads `/run/secrets/ID_GITHUB` and `/run/secrets/ID_SSH` (`root:root 0400`) directly into `ssh-agent` memory with `-c` (per-use confirmation) and a short TTL (`2h` on desktop via Seahorse askpass, `1h` on WSL via Windows confirmation prompt).
+- `sshctl lock` — clears all loaded keys from `ssh-agent` immediately (`ssh-add -D`).
+- `sshctl status` — lists currently loaded fingerprints (`ssh-add -l`).
+- `sopsctl <sops-args...>` — runs `sops` via `sudo` with `SOPS_AGE_KEY_FILE=/etc/ssh/age/keys.txt` and explicit system `nvim` as `EDITOR`/`VISUAL` to inspect or edit root-only secret files.
 
 ### On-demand remote access (`ractl`)
 
@@ -368,60 +377,72 @@ stored by a search provider in an online account.
 
 ### Integrations
 
-| Module               | Purpose                                           |
-| -------------------- | ------------------------------------------------- |
-| `home/agentic/`      | Agentic CLI tools, shared instructions & skills.  |
-| `home/sops.nix`      | Home-scoped sops-nix secrets.                     |
-| `home/ssh.nix`       | SSH config generation and SSH key activation.     |
-| `home/devspace.nix`  | Creates the devspace directory layout.            |
-| `home/fastfetch.nix` | fastfetch configuration.                          |
+| Module                 | Purpose                                                               |
+| ---------------------- | --------------------------------------------------------------------- |
+| `home/agentic/`        | Agentic CLI tools, instructions, skills, and `ai-sandbox` (`bwrap`).  |
+| `home/sops.nix`        | Home-scoped sops-nix secrets (low-privilege user key).                |
+| `home/ssh.nix`         | SSH config generation, `.pub` deployment, and `ssh-agent` setup.      |
+| `home/devspace.nix`    | Creates the devspace directory layout.                                |
+| `home/fastfetch.nix`   | fastfetch configuration.                                              |
+
+When `mo.agentic.enable` is true, `system/packages.nix` installs `bubblewrap` system-wide (so tools such as Codex use the system `bwrap` without warnings), and `home/agentic/sandbox.nix` provides `ai-sandbox` plus `claude-safe`, `codex-safe`, `agy-safe`, and `pi-safe` wrappers that mask `~/.ssh`, `~/.config/sops`, `/etc/ssh`, `/run/secrets`, and `SSH_AUTH_SOCK` while keeping normal project and Home Manager tool state usable.
 
 ## Secrets
 
-This repository uses [sops-nix](https://github.com/Mic92/sops-nix) with age recipients to manage encrypted secrets.
+This repository uses [sops-nix](https://github.com/Mic92/sops-nix) with two-tier age recipients to isolate root/system secrets from normal user processes:
+
+- **Root / system master key** (`/etc/ssh/age/keys.txt`, `root:root`, `0600`) — used by NixOS `system/modules/sops.nix` (`ID_GITHUB`, `ID_SSH`, `system.yaml`, `postgres.yaml`, `ssl.yaml`, `google.yaml`, `ai.yaml`). Private SSH keys are decrypted in memory only (`root:root 0400`) and injected into `ssh-agent` on demand by `sshctl unlock`, never written to `~/.ssh/`.
+- **Home Manager user key** (`~/.config/sops/age/user-keys.txt`, `0600`) — used by `home/sops.nix` (`home.yaml`, `vps.yaml`) so standalone `home-manager switch` works without read access to `/etc/ssh/age/keys.txt`.
 
 Secrets are split by category under `secrets/`:
 
-| File                    | Purpose                              | Recipients                  |
-| ----------------------- | ------------------------------------ | --------------------------- |
-| `secrets/home.yaml`     | Home Manager scoped secrets.         | `ltb16p`, `ltpt14p`         |
-| `secrets/ssh.yaml`      | SSH private/public key material.     | `ltb16p`, `ltpt14p`         |
-| `secrets/ai.yaml`       | AI/API provider keys.                | `ltb16p`, `ltpt14p`         |
-| `secrets/google.yaml`   | Google API / OAuth for Chromium.     | `ltb16p`, `ltpt14p`         |
-| `secrets/vps.yaml`      | VPS connection values.               | `ltb16p`, `ltpt14p`         |
-| `secrets/ssl.yaml`      | Cloudflare Origin TLS cert and key.  | `ltb16p`, `rackvps`         |
-| `secrets/system.yaml`   | System-level secrets.                | `ltb16p`, `rackvps`, `ltpt14p` |
-| `secrets/postgres.yaml` | PostgreSQL secrets.                  | `ltb16p`, `rackvps`, `ltpt14p` |
+| File                    | Purpose                              | Recipients                               |
+| ----------------------- | ------------------------------------ | ---------------------------------------- |
+| `secrets/home.yaml`     | Home Manager scoped secrets.         | `ltb16p_ma`, `ltpt14p_ma`, `*_ua`        |
+| `secrets/vps.yaml`      | VPS connection values.               | `ltb16p_ma`, `ltpt14p_ma`, `*_ua`        |
+| `secrets/ssh.yaml`      | SSH private/public key material.     | `ltb16p_ma`, `ltpt14p_ma`                |
+| `secrets/ai.yaml`       | AI/API provider keys.                | `ltb16p_ma`, `ltpt14p_ma`                |
+| `secrets/google.yaml`   | Google API / OAuth for Chromium.     | `ltb16p_ma`, `ltpt14p_ma`                |
+| `secrets/ssl.yaml`      | Cloudflare Origin TLS cert and key.  | `ltb16p_ma`, `rackvps_ma`                |
+| `secrets/system.yaml`   | System-level secrets.                | `ltb16p_ma`, `rackvps_ma`, `ltpt14p_ma`  |
+| `secrets/postgres.yaml` | PostgreSQL secrets.                  | `ltb16p_ma`, `rackvps_ma`, `ltpt14p_ma`  |
 
-`.sops.yaml` applies host-scoped creation rules under `secrets/`, isolating workstation-only credentials (`home`, `ssh`, `ai`, `google`, `vps`) from the public `rackvps` server.
+`.sops.yaml` applies host-scoped creation rules under `secrets/`, isolating workstation-only credentials (`home`, `ssh`, `ai`, `google`, `vps`) from the public `rackvps` server and restricting high-privilege credentials from user-level age keys.
 
 ### Add a new machine or age recipient
 
-1. On the new machine, generate the age key:
+1. On the new machine, generate the root age key (and optionally a user age key on workstations):
 
    ```sh
    sudo mkdir -p /etc/ssh/age
    sudo age-keygen -o /etc/ssh/age/keys.txt
-   sudo chown root:<username> /etc/ssh/age/keys.txt
-   sudo chmod 640 /etc/ssh/age/keys.txt
+   sudo chown root:root /etc/ssh/age/keys.txt
+   sudo chmod 600 /etc/ssh/age/keys.txt
+
+   # Workstation only (for Home Manager low-privilege secrets):
+   mkdir -p ~/.config/sops/age && chmod 700 ~/.config/sops/age
+   age-keygen -o ~/.config/sops/age/user-keys.txt
+   chmod 600 ~/.config/sops/age/user-keys.txt
    ```
 
-   > Replace `<username>` with the actual user name. This mirrors the `keyFile` path `"/etc/ssh/age/keys.txt"` used in `home/sops.nix` and `system/modules/sops.nix`.
+   > This mirrors `"/etc/ssh/age/keys.txt"` in `system/modules/sops.nix` and `"~/.config/sops/age/user-keys.txt"` in `home/sops.nix`.
 
 2. Retrieve the public key and add it to `.sops.yaml` on the build machine:
 
    ```sh
    # On the new machine
-   age-keygen -y /etc/ssh/age/keys.txt
+   sudo age-keygen -y /etc/ssh/age/keys.txt
+   age-keygen -y ~/.config/sops/age/user-keys.txt
    ```
 
    ```yaml
    # In .sops.yaml
    keys:
-     - &NEW_HOST age1...
+     - &NEW_HOST_ma age1...
+     - &NEW_HOST_ua age1...
    ```
 
-3. Add the new anchor to the `key_groups.age` list:
+3. Add the new anchor to the appropriate `key_groups.age` lists:
 
    ```yaml
    creation_rules:
@@ -429,14 +450,14 @@ Secrets are split by category under `secrets/`:
        key_groups:
          - age:
              - *EXISTING_RECIPIENT
-             - *NEW_HOST
+             - *NEW_HOST_ma
    ```
 
 4. Re-encrypt existing secret files so the new recipient can decrypt them:
 
    ```sh
    for f in secrets/*.yaml; do
-     sops updatekeys --yes "$f"
+     sopsctl updatekeys --yes "$f"
    done
    ```
 
@@ -506,23 +527,24 @@ sops.secrets.PG_INITIAL = {
 
 ### Edit or decrypt secrets
 
-Edit a secret file safely:
+Edit low-privilege Home Manager secret files (`home.yaml`, `vps.yaml`) directly:
 
 ```sh
-sops secrets/ai.yaml
+sops secrets/vps.yaml
 ```
 
-Decrypt to stdout for inspection:
+Edit or inspect root-only secret files (`ssh.yaml`, `system.yaml`, `ai.yaml`, `google.yaml`, `ssl.yaml`, `postgres.yaml`) via `sopsctl`:
 
 ```sh
-sops --decrypt secrets/ai.yaml
+sopsctl secrets/ssh.yaml
+sopsctl --decrypt secrets/ai.yaml
 ```
 
 Check that all secret files are decryptable without printing their contents:
 
 ```sh
 for f in secrets/*.yaml; do
-  sops --decrypt "$f" >/dev/null
+  sopsctl --decrypt "$f" >/dev/null
 done
 ```
 

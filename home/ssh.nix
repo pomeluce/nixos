@@ -5,27 +5,74 @@
   ...
 }:
 let
-  publicHosts = config.mo.programs.ssh.hosts;
+  mo = config.mo;
+  isWSL = mo.system.wsl;
+  isDesktop = mo.desktop.enable && !isWSL;
+  publicHosts = mo.programs.ssh.hosts;
   sshDir = "${config.home.homeDirectory}/.ssh";
   installBin = "${pkgs.coreutils}/bin/install";
 
-  deployKeyPair =
+  wslAskpass = pkgs.writeShellApplication {
+    name = "wsl-ssh-askpass";
+    runtimeInputs = [ pkgs.coreutils ];
+    text = ''
+      # Only handle ssh-agent confirmation prompts (`ssh-add -c`).
+      if [[ "''${SSH_ASKPASS_PROMPT:-}" != "confirm" ]]; then
+        exit 1
+      fi
+
+      if [[ -z "''${WSL_INTEROP:-}" || ! -S "''${WSL_INTEROP:-}" ]]; then
+        if [[ -S /run/WSL/1_interop ]]; then
+          export WSL_INTEROP=/run/WSL/1_interop
+        else
+          latest_interop=""
+          for sock in /run/WSL/*_interop; do
+            if [[ -S "$sock" ]]; then
+              latest_interop="$sock"
+            fi
+          done
+          if [[ -n "$latest_interop" ]]; then
+            export WSL_INTEROP="$latest_interop"
+          else
+            exit 1
+          fi
+        fi
+      fi
+
+      prompt_b64="$(printf '%s' "''${1:-Allow SSH key usage?}" | base64 -w0)"
+      ps_exe="/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
+      if [[ ! -x "$ps_exe" ]]; then
+        exit 1
+      fi
+
+      "$ps_exe" -NoProfile -NonInteractive -STA -InputFormat None -Command "
+        Add-Type -AssemblyName System.Windows.Forms
+        \$msg = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('$prompt_b64'))
+        \$res = [System.Windows.Forms.MessageBox]::Show(
+          \$msg,
+          'SSH Agent Confirmation (WSL)',
+          [System.Windows.Forms.MessageBoxButtons]::YesNo,
+          [System.Windows.Forms.MessageBoxIcon]::Question,
+          [System.Windows.Forms.MessageBoxDefaultButton]::Button2,
+          [System.Windows.Forms.MessageBoxOptions]::DefaultDesktopOnly
+        )
+        if (\$res -eq [System.Windows.Forms.DialogResult]::Yes) { exit 0 } else { exit 1 }
+      " </dev/null >/dev/null
+    '';
+  };
+
+  deployPublicKey =
     {
       name,
-      privSecret,
-      pubSecret,
+      secretName,
     }:
     ''
-      KEY_PATH="${config.sops.secrets.${privSecret}.path}"
-      PUB_PATH="${config.sops.secrets.${pubSecret}.path}"
-      if [ -f "$KEY_PATH" ]; then
-        ${installBin} -m 600 "$KEY_PATH" "${sshDir}/${name}"
-        echo "ensureSSH: deployed ${name}"
-      else
-        echo "ensureSSH: SKIP ${name} — secret file not found at $KEY_PATH" >&2
-      fi
+      PUB_PATH="/run/secrets/${secretName}"
       if [ -f "$PUB_PATH" ]; then
         ${installBin} -m 644 "$PUB_PATH" "${sshDir}/${name}.pub"
+        echo "ensureSSH: deployed ${name}.pub"
+      else
+        echo "ensureSSH: SKIP ${name}.pub — secret file not found at $PUB_PATH" >&2
       fi
     '';
 
@@ -42,31 +89,38 @@ let
           HostName ${hostName}
           Port ${port}${lib.optionalString (cfg.User != null) "\n    User ${cfg.User}"}
           IdentityFile ${cfg.IdentityFile}
+          IdentitiesOnly yes
     '';
   publicPart = lib.concatStringsSep "\n" (lib.mapAttrsToList hostBlock publicHosts);
 in
 lib.mkMerge [
-  (lib.mkIf config.mo.programs.ssh.enableKey {
-    home.activation.ensureSSH = lib.hm.dag.entryAfter [ "sops-nix" ] ''
+  (lib.mkIf mo.programs.ssh.enableKey {
+    services.ssh-agent = {
+      enable = true;
+      askpassword = lib.mkIf isDesktop {
+        enable = true;
+        program = "${pkgs.seahorse}/libexec/seahorse/ssh-askpass";
+      };
+    };
+
+    systemd.user.services.ssh-agent.Service.Environment = lib.mkIf isWSL [
+      "SSH_ASKPASS=${lib.getExe wslAskpass}"
+      "SSH_ASKPASS_REQUIRE=force"
+    ];
+
+    home.activation.ensureSSH = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       set -euo pipefail
       mkdir -p "${sshDir}"
       chmod 700 "${sshDir}"
 
-      ${lib.concatMapStringsSep "\n" deployKeyPair [
+      ${lib.concatMapStringsSep "\n" deployPublicKey [
         {
           name = "id_github";
-          privSecret = "ID_GITHUB";
-          pubSecret = "ID_GITHUB_PUB";
-        }
-        {
-          name = "id_sops";
-          privSecret = "ID_SOPS";
-          pubSecret = "ID_SOPS_PUB";
+          secretName = "ID_GITHUB_PUB";
         }
         {
           name = "id_ssh";
-          privSecret = "ID_SSH";
-          pubSecret = "ID_SSH_PUB";
+          secretName = "ID_SSH_PUB";
         }
       ]}
 
@@ -82,7 +136,7 @@ lib.mkMerge [
       fi
 
       # 更新 known_hosts 添加 GitHub(静默处理网络异常)
-      if [ -f "${sshDir}/id_github" ]; then
+      if [ -f "${sshDir}/id_github.pub" ]; then
         if ! ${pkgs.openssh}/bin/ssh-keygen -F ssh.github.com -f "${sshDir}/known_hosts" >/dev/null 2>&1; then
           ${pkgs.openssh}/bin/ssh-keyscan -p 443 ssh.github.com >> "${sshDir}/known_hosts" 2>/dev/null || true
         fi
@@ -90,7 +144,7 @@ lib.mkMerge [
     '';
   })
 
-  (lib.mkIf config.mo.programs.ssh.enableHost {
+  (lib.mkIf mo.programs.ssh.enableHost {
     assertions = [
       {
         assertion = lib.all (cfg: cfg.HostName != null || cfg.HostNameSecret != null) (
@@ -102,6 +156,10 @@ lib.mkMerge [
 
     sops.templates."ssh-config.conf".content = ''
       ${publicPart}
+
+      Host *
+          ForwardAgent no
+          AddKeysToAgent no
     '';
 
     home.activation.writeSshConfig = lib.hm.dag.entryAfter [ "sops-nix" ] ''

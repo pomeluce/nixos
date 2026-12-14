@@ -55,6 +55,10 @@ in
       # ---- Security & Secrets ----
       sops # 加密文件编辑器(Secrets OPerationS)
     ]
+    ++ lib.optionals mo.agentic.enable [
+      # ---- Agentic Sandbox ----
+      bubblewrap # 供 AI Agent 使用的系统级轻量沙盒(bwrap)
+    ]
     ++ lib.optionals mo.desktop.enable [
       # ---- Desktop Integration & Media ----
       dconf # GNOME 底层配置存储系统

@@ -4,7 +4,7 @@ let
     inherit (inputs.nixpkgs) lib;
     inherit self;
   };
-  myLib = import ../lib { };
+  myLib = import ../lib;
 in
 {
   modifications =
@@ -45,7 +45,13 @@ in
       silent = inputs.silent-sddm.packages.${final.stdenv.hostPlatform.system}.default;
       noctalia = inputs.noctalia.packages.${final.stdenv.hostPlatform.system}.default;
       akmux = inputs.akmux.packages.${final.stdenv.hostPlatform.system}.default;
-      lib = prev.lib // myLib;
+      lib = prev.lib // {
+        inherit (myLib) utils;
+      };
+      mkShellTool = myLib.mkShellTool {
+        inherit (prev) lib;
+        pkgs = final;
+      };
     }
     // (inputs.akpkgs.overlays.default final prev);
 

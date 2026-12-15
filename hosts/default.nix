@@ -44,7 +44,7 @@ let
       };
 
       homeConfigurations."${host}" = inputs.home-manager.lib.homeManagerConfiguration {
-        pkgs = (import ../lib { }).mkPkgs {
+        pkgs = (import ../lib).mkPkgs {
           inherit nixpkgs self;
           system = "x86_64-linux";
         };

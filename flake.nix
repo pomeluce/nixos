@@ -105,7 +105,7 @@
         { pkgs, lib, ... }:
         {
           packages = import "${inputs.akpkgs}/pkgs" {
-            pkgs = (import ./lib { }).mkPkgs {
+            pkgs = (import ./lib).mkPkgs {
               inherit nixpkgs self;
               inherit (pkgs.stdenv.hostPlatform) system;
               withOverlays = false;

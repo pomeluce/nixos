@@ -13,7 +13,7 @@ in
 {
   config = lib.mkIf (tsEnabled || sunshineEnabled) {
     environment.systemPackages = [
-      (pkgs.writeShellApplication {
+      (pkgs.mkShellTool {
         name = "ractl";
         runtimeInputs = [
           pkgs.coreutils
@@ -151,6 +151,33 @@ in
             exit 2
             ;;
           esac
+        '';
+        bashCompletion = ''
+          _ractl() {
+            local cur="''${COMP_WORDS[COMP_CWORD]}"
+            COMPREPLY=()
+
+            if ((COMP_CWORD == 1)); then
+              if [[ "$cur" == -* ]]; then
+                mapfile -t COMPREPLY < <(compgen -W "-h --help" -- "$cur")
+              else
+                mapfile -t COMPREPLY < <(compgen -W "on off status" -- "$cur")
+              fi
+            fi
+          }
+
+          complete -F _ractl ractl
+        '';
+        zshCompletion = ''
+          #compdef ractl
+
+          _ractl() {
+            _arguments -A "-*" \
+              '(- *)'{-h,--help}'[Show help message]' \
+              '1:command:((on\:"Start remote access services" off\:"Stop remote access services" status\:"Show remote access service status"))'
+          }
+
+          _ractl "$@"
         '';
       })
     ];

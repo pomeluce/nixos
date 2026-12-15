@@ -15,7 +15,7 @@ in
 {
   config = lib.mkIf mo.programs.ssh.enableKey {
     environment.systemPackages = [
-      (pkgs.writeShellApplication {
+      (pkgs.mkShellTool {
         name = "sshctl";
         runtimeInputs = [
           pkgs.coreutils
@@ -178,6 +178,87 @@ in
               exit 1
               ;;
           esac
+        '';
+        bashCompletion = ''
+          _sshctl() {
+            local cur="''${COMP_WORDS[COMP_CWORD]}"
+            local prev="''${COMP_WORDS[COMP_CWORD-1]:-}"
+            COMPREPLY=()
+
+            if ((COMP_CWORD == 1)); then
+              if [[ "$cur" == -* ]]; then
+                mapfile -t COMPREPLY < <(compgen -W "-h --help" -- "$cur")
+              else
+                mapfile -t COMPREPLY < <(compgen -W "unlock lock status" -- "$cur")
+              fi
+              return 0
+            fi
+
+            case "''${COMP_WORDS[1]}" in
+              unlock)
+                case "$prev" in
+                  -t|--ttl)
+                    mapfile -t COMPREPLY < <(compgen -W "15m 30m 1h 2h 4h 8h" -- "$cur")
+                    return 0
+                    ;;
+                esac
+
+                local has_ttl=0 i
+                for ((i = 2; i < COMP_CWORD; i++)); do
+                  case "''${COMP_WORDS[i]}" in
+                    -t|--ttl) has_ttl=1 ;;
+                    -h|--help) return 0 ;;
+                  esac
+                done
+
+                if ((has_ttl == 0)); then
+                  mapfile -t COMPREPLY < <(compgen -W "-t --ttl -h --help" -- "$cur")
+                elif [[ "$cur" == -* ]]; then
+                  mapfile -t COMPREPLY < <(compgen -W "-h --help" -- "$cur")
+                fi
+                ;;
+            esac
+          }
+
+          complete -F _sshctl sshctl
+        '';
+        zshCompletion = ''
+          #compdef sshctl
+
+          _sshctl() {
+            local context state state_descr line
+            typeset -A opt_args
+
+            _arguments -C \
+              '(- *)'{-h,--help}'[Show help message]' \
+              '1:command:->command' \
+              '*::arg:->args'
+
+            case "$state" in
+              command)
+                local -a commands=(
+                  'unlock:Load SSH keys into ssh-agent'
+                  'lock:Remove all loaded keys from ssh-agent'
+                  'status:List loaded SSH key fingerprints'
+                )
+                _describe -t commands 'sshctl command' commands
+                ;;
+              args)
+                case "''${line[1]}" in
+                  unlock)
+                    _arguments \
+                      '(-t --ttl)'{-t,--ttl}'[Key lifetime in ssh-agent (default ${defaultTtl})]:duration:(15m 30m 1h 2h 4h 8h)' \
+                      '(- *)'{-h,--help}'[Show help message]'
+                    ;;
+                  lock|status)
+                    _message 'no more arguments'
+                    ;;
+                esac
+                ;;
+            esac
+          }
+
+          _sshctl "$@"
         '';
       })
     ];

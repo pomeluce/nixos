@@ -7,7 +7,7 @@
 {
   config = lib.mkIf config.mo.profiles.physical.enable {
     environment.systemPackages = [
-      (pkgs.writeShellApplication {
+      (pkgs.mkShellTool {
         name = "hidacl";
         runtimeInputs = [
           pkgs.acl
@@ -138,6 +138,96 @@
             /run/wrappers/bin/sudo -n -- "$setfacl_bin" --no-mask -x "u:$uid" -- "''${nodes[@]}"
             echo "Named ACL entry removed for UID $uid; existing connections remain open."
           fi
+        '';
+        bashCompletion = ''
+          _hidacl_devices() {
+            local id
+            declare -A seen=()
+            while read -r id _; do
+              [[ -n "$id" && "$id" != "VID:PID" ]] || continue
+              if [[ -z "''${seen[$id]+x}" ]]; then
+                seen[$id]=1
+                printf '%s\n' "$id"
+              fi
+            done < <(hidacl --list 2>/dev/null || true)
+          }
+
+          _hidacl() {
+            local cur="" prev="" words=() cword=0
+            if declare -F _init_completion >/dev/null 2>&1; then
+              _init_completion -n : || return
+            else
+              words=("''${COMP_WORDS[@]}")
+              cword=$COMP_CWORD
+              cur="''${COMP_WORDS[COMP_CWORD]}"
+              prev="''${COMP_WORDS[COMP_CWORD-1]:-}"
+            fi
+
+            COMPREPLY=()
+
+            if ((cword == 1)); then
+              if [[ "$cur" == -* ]]; then
+                mapfile -t COMPREPLY < <(compgen -W "--list --revoke -h --help" -- "$cur")
+              else
+                local devices
+                devices="$(_hidacl_devices)"
+                if [[ -z "$cur" ]]; then
+                  mapfile -t COMPREPLY < <(compgen -W "--list --revoke -h --help $devices" -- "$cur")
+                else
+                  mapfile -t COMPREPLY < <(compgen -W "$devices" -- "$cur")
+                fi
+                if declare -F __ltrim_colon_completions >/dev/null 2>&1; then
+                  __ltrim_colon_completions "$cur"
+                fi
+              fi
+              return 0
+            fi
+
+            if ((cword == 2)) && [[ "$prev" == "--revoke" && "''${words[1]}" == "--revoke" ]]; then
+              local devices
+              devices="$(_hidacl_devices)"
+              mapfile -t COMPREPLY < <(compgen -W "$devices" -- "$cur")
+              if declare -F __ltrim_colon_completions >/dev/null 2>&1; then
+                __ltrim_colon_completions "$cur"
+              fi
+            fi
+          }
+
+          complete -F _hidacl hidacl
+        '';
+        zshCompletion = ''
+          #compdef hidacl
+
+          _hidacl_devices() {
+            local id dev
+            local -A devs
+            local -a entries=()
+
+            while read -r id dev; do
+              [[ -n "$id" && "$id" != "VID:PID" ]] || continue
+              if [[ -n "''${devs[$id]-}" ]]; then
+                devs[$id]+=", $dev"
+              else
+                devs[$id]="$dev"
+              fi
+            done < <(hidacl --list 2>/dev/null)
+
+            for id in "''${(@ko)devs}"; do
+              entries+=("''${id//:/\\:}:''${devs[$id]}")
+            done
+
+            _describe -t hid-devices 'USB HID device (VID:PID)' entries
+          }
+
+          _hidacl() {
+            _arguments -A "-*" \
+              '(- *)'{-h,--help}'[Show help message]' \
+              '(- *)--list[List connected USB HID nodes]' \
+              '(--list -h --help)--revoke[Remove current user named ACL entry]' \
+              '1:USB HID device (VID\:PID):_hidacl_devices'
+          }
+
+          _hidacl "$@"
         '';
       })
     ];

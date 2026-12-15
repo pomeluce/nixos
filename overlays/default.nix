@@ -10,7 +10,7 @@ in
   modifications =
     final: prev:
     let
-      mapleMonoVersion = "8.0-beta.3";
+      mapleMonoVersion = "8.0-beta.4";
 
       overrideMapleMono =
         package: pname: hash:
@@ -26,13 +26,13 @@ in
       maple-mono = prev.maple-mono // {
         NormalNL-TTF =
           overrideMapleMono prev.maple-mono.NormalNL-TTF "MapleMonoNormalNL-TTF"
-            "sha256-wyK+G0MjahyfwzCcFiHulp/4kzgJ1m7SIWTm+x7ZSgI=";
+            "sha256-oSvOZdpFgm0MK6pc8alYSwpDGtOft5uhv9rmVXI56vE=";
         NormalNL-NF-unhinted =
           overrideMapleMono prev.maple-mono.NormalNL-NF-unhinted "MapleMonoNormalNL-NF-unhinted"
-            "sha256-t2qvY1Q4i7z1O1tXvoRyE7jCdGyAVUsKvvmMjZnn7Sg=";
+            "sha256-luE1hvouQP1e2Xip/bMY6lhmPafwtF50RBT5Mcr27jo=";
         NormalNL-NF-CN-unhinted =
           overrideMapleMono prev.maple-mono.NormalNL-NF-CN-unhinted "MapleMonoNormalNL-NF-CN-unhinted"
-            "sha256-7TxmV032k6KG2VOXhP9986fYobgAfDFQE472HgS96PY=";
+            "sha256-FxoZWaFLwNPAp/rjvp/DeSDEXitxL6OhBjTiE0lJq14=";
       };
       stable = import inputs.nixpkgs-stable {
         system = final.stdenv.hostPlatform.system;

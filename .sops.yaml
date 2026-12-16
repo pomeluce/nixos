@@ -13,7 +13,7 @@ creation_rules:
           - *ltpt14p_ma
           - *ltb16p_ua
           - *ltpt14p_ua
-  - path_regex: ^secrets/(ssh|ai|google)\.yaml$
+  - path_regex: ^secrets/(ssh)\.yaml$
     key_groups:
       - age:
           - *ltb16p_ma

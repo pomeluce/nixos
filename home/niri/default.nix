@@ -138,6 +138,14 @@ in
         match app-id="jetbrains-idea" title="Plugin Installation"
         open-floating true
       }
+      window-rule {
+        match title="^SSH Agent Confirmation$"
+        open-floating true
+      }
+      window-rule {
+        match app-id="^pinentry-qt$"
+        open-floating true
+      }
       layer-rule {
         match namespace="^noctalia-backdrop"
         place-within-backdrop true

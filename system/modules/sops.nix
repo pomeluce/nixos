@@ -5,7 +5,6 @@
 }:
 let
   mo = config.mo;
-  chromiumEnabled = mo.desktop.enable && mo.programs.chromium.enable;
   sshPrivSecret = {
     sopsFile = ../../secrets/ssh.yaml;
     mode = "0400";
@@ -51,22 +50,6 @@ in
     secrets.SSL_CF_KEY = lib.mkIf mo.system.nginx.enable {
       sopsFile = ../../secrets/ssl.yaml;
       owner = config.users.users.nginx.name;
-    };
-
-    secrets.GOOGLE_API_KEY = lib.mkIf chromiumEnabled {
-      sopsFile = ../../secrets/google.yaml;
-      mode = "0400";
-      owner = config.users.users."${mo.username}".name;
-    };
-    secrets.GOOGLE_DEFAULT_CLIENT_ID = lib.mkIf chromiumEnabled {
-      sopsFile = ../../secrets/google.yaml;
-      mode = "0400";
-      owner = config.users.users."${mo.username}".name;
-    };
-    secrets.GOOGLE_DEFAULT_CLIENT_SECRET = lib.mkIf chromiumEnabled {
-      sopsFile = ../../secrets/google.yaml;
-      mode = "0400";
-      owner = config.users.users."${mo.username}".name;
     };
   };
 }

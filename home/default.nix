@@ -11,6 +11,7 @@ in
 
   imports = [
     ./agentic
+    ./bitwarden.nix
     ./devspace.nix
     ./direnv.nix
     ./fastfetch.nix

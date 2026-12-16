@@ -25,11 +25,23 @@
     desktop.enable = false;
 
     programs = {
+      bitwarden.enable = true;
+
       ssh.hosts = {
         "github.com" = {
           HostName = "ssh.github.com";
           Port = 443;
           IdentityFile = "~/.ssh/id_github.pub";
+        };
+        rackvps = {
+          HostNameSecret = "VPS_RACK_IP";
+          PortSecret = "VPS_RACK_PORT";
+          IdentityFile = "~/.ssh/id_ssh.pub";
+        };
+        aliyuncs = {
+          HostNameSecret = "VPS_ALIYUN_IP";
+          PortSecret = "VPS_ALIYUN_PORT";
+          IdentityFile = "~/.ssh/id_ssh.pub";
         };
         "192.100.30.115" = {
           HostName = "192.100.30.115";
@@ -41,16 +53,6 @@
         };
         dev = {
           HostName = "192.100.2.171";
-          IdentityFile = "~/.ssh/id_ssh.pub";
-        };
-        aliyuncs = {
-          HostNameSecret = "VPS_ALIYUN_IP";
-          PortSecret = "VPS_ALIYUN_PORT";
-          IdentityFile = "~/.ssh/id_ssh.pub";
-        };
-        rackvps = {
-          HostNameSecret = "VPS_RACK_IP";
-          PortSecret = "VPS_RACK_PORT";
           IdentityFile = "~/.ssh/id_ssh.pub";
         };
       };

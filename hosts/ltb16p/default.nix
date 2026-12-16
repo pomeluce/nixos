@@ -95,6 +95,8 @@
 
       swaylock.font-size = 42;
 
+      bitwarden.enable = true;
+
       ssh.enableHost = true;
       ssh.hosts = {
         "github.com" = {
@@ -102,14 +104,14 @@
           Port = 443;
           IdentityFile = "~/.ssh/id_github.pub";
         };
-        aliyuncs = {
-          HostNameSecret = "VPS_ALIYUN_IP";
-          PortSecret = "VPS_ALIYUN_PORT";
-          IdentityFile = "~/.ssh/id_ssh.pub";
-        };
         rackvps = {
           HostNameSecret = "VPS_RACK_IP";
           PortSecret = "VPS_RACK_PORT";
+          IdentityFile = "~/.ssh/id_ssh.pub";
+        };
+        aliyuncs = {
+          HostNameSecret = "VPS_ALIYUN_IP";
+          PortSecret = "VPS_ALIYUN_PORT";
           IdentityFile = "~/.ssh/id_ssh.pub";
         };
       };

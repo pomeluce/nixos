@@ -48,10 +48,12 @@ in
     ./services/nginx.nix
     ./services/tailscale.nix
     ./services/sunshine.nix
+    ./services/vaultwarden.nix
 
     # 工具模块
     ./tools/hidacl.nix
     ./tools/ractl.nix
+    ./tools/secrun.nix
     ./tools/sopsctl.nix
     ./tools/sshctl.nix
 

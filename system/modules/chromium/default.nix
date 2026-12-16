@@ -9,27 +9,85 @@ let
   browser = pkgs.chromium.override { commandLineArgs = "--enable-wayland-ime --no-first-run"; };
   preferences = removeAttrs config.programs.chromium.initialPrefs [ "distribution" ];
   defaults = pkgs.writeText "chromium-profile-defaults.json" (builtins.toJSON preferences);
-  googleSecrets = [
-    {
-      name = "GOOGLE_API_KEY";
-      path = config.sops.secrets.GOOGLE_API_KEY.path;
-    }
-    {
-      name = "GOOGLE_DEFAULT_CLIENT_ID";
-      path = config.sops.secrets.GOOGLE_DEFAULT_CLIENT_ID.path;
-    }
-    {
-      name = "GOOGLE_DEFAULT_CLIENT_SECRET";
-      path = config.sops.secrets.GOOGLE_DEFAULT_CLIENT_SECRET.path;
-    }
-  ];
-  googleEnvironment = lib.concatMapStringsSep "\n" (secret: ''
-    if [ ! -r ${lib.escapeShellArg secret.path} ]; then
-      echo "Chromium Google credential is unavailable: ${secret.name}" >&2
-      exit 1
-    fi
-    export ${secret.name}="$(< ${lib.escapeShellArg secret.path})"
-  '') googleSecrets;
+  googleItem = config.mo.programs.chromium.googleCredentialsItem;
+  injectGoogleSecrets = config.mo.programs.bitwarden.enable && googleItem != null;
+  secrunPkg = config.mo.programs.bitwarden.secrunPackage;
+  launcher = pkgs.writeShellApplication {
+    name = "chromium";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.python3
+      pkgs.zenity
+    ];
+    text = ''
+      python3 ${./profile.py} ${defaults} "$@"
+
+      ${lib.optionalString injectGoogleSecrets ''
+                skip_secrets="''${CHROMIUM_SKIP_GOOGLE_SECRETS:-0}"
+                user_data_dir="''${XDG_CONFIG_HOME:-$HOME/.config}/chromium"
+                expect_dir=0
+
+                for arg in "$@"; do
+                  if ((expect_dir == 1)); then
+                    user_data_dir="$arg"
+                    expect_dir=0
+                    continue
+                  fi
+                  case "$arg" in
+                    --version|--product-version|--help)
+                      skip_secrets=1
+                      ;;
+                    --user-data-dir)
+                      expect_dir=1
+                      ;;
+                    --user-data-dir=*)
+                      user_data_dir="''${arg#--user-data-dir=}"
+                      ;;
+                  esac
+                done
+
+                is_running=0
+        lock_path="$user_data_dir/SingletonLock"
+        if [[ -L "$lock_path" ]]; then
+          lock_target="$(readlink "$lock_path" || true)"
+          lock_pid="''${lock_target##*-}"
+          if [[ "$lock_pid" =~ ^[0-9]+$ ]] && kill -0 "$lock_pid" 2>/dev/null; then
+            is_running=1
+          fi
+        elif [[ -e "$lock_path" ]]; then
+          is_running=1
+        fi
+
+        if [[ "$skip_secrets" != "1" ]] && ((is_running == 0)); then
+                  start_ts="$(date +%s)"
+                  set +e
+                  ${lib.getExe secrunPkg} --no-dump \
+                    -e ${lib.escapeShellArg "GOOGLE_API_KEY=rbw://${googleItem}/GOOGLE_API_KEY"} \
+                    -e ${lib.escapeShellArg "GOOGLE_DEFAULT_CLIENT_ID=rbw://${googleItem}/GOOGLE_DEFAULT_CLIENT_ID"} \
+                    -e ${lib.escapeShellArg "GOOGLE_DEFAULT_CLIENT_SECRET=rbw://${googleItem}/GOOGLE_DEFAULT_CLIENT_SECRET"} \
+                    -- ${lib.getExe browser} "$@"
+                  rc=$?
+                  set -e
+                  if ((rc != 0)); then
+                    elapsed=$(( $(date +%s) - start_ts ))
+                    if [[ ! -t 2 ]] && ((elapsed < 15)) && [[ -n "''${WAYLAND_DISPLAY:-}''${DISPLAY:-}" ]]; then
+                      zenity --error --no-markup \
+                        --title="Chromium Google Credentials" \
+                        --text="Failed to load Bitwarden item '${googleItem}' via secrun (exit $rc).
+
+        Run in terminal to inspect stderr, or launch without Google sync keys:
+        CHROMIUM_SKIP_GOOGLE_SECRETS=1 chromium" \
+                        </dev/null >/dev/null 2>&1 || true
+                    fi
+                    exit "$rc"
+                  fi
+                  exit 0
+                fi
+      ''}
+
+      exec ${lib.getExe browser} "$@"
+    '';
+  };
 in
 {
   config = lib.mkIf (config.mo.desktop.enable && config.mo.programs.chromium.enable) {
@@ -37,17 +95,16 @@ in
       (pkgs.symlinkJoin {
         name = "chromium-managed-${browser.version}";
         paths = [ browser ];
-        nativeBuildInputs = [ pkgs.makeWrapper ];
         postBuild = ''
-          wrapProgram "$out/bin/chromium" \
-            --run ${lib.escapeShellArg googleEnvironment} \
-            --run ${lib.escapeShellArg "${pkgs.python3}/bin/python3 ${./profile.py} ${defaults} \"$@\""}
+          rm "$out/bin/chromium"
+          ln -s ${lib.getExe launcher} "$out/bin/chromium"
         '';
       })
     ];
 
     programs.chromium = {
       enable = true;
+      extensions = lib.optional config.mo.programs.bitwarden.enable "nngceckbapebfimnlniiiahkandclblb";
       extraOpts = {
         # Runs after all browser windows close, provided Chromium exits cleanly.
         ClearBrowsingDataOnExitList = [

@@ -16,6 +16,7 @@
       mihomo = false;
       docker = true;
       postgres = true;
+      vaultwarden.enable = true;
       nginx = {
         enable = true;
         virtualHosts = {

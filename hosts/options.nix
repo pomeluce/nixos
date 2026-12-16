@@ -115,6 +115,39 @@ in
           description = "Start tailscaled automatically on boot";
         };
       };
+      vaultwarden = {
+        enable = mkEnableOption "Vaultwarden password manager server";
+        domain = mkOption {
+          type = types.str;
+          default = "vault.akiron.dev";
+          description = "Public domain name served via Nginx for Vaultwarden.";
+        };
+        port = mkOption {
+          type = types.port;
+          default = 8222;
+          description = "Local HTTP port bound by Vaultwarden.";
+        };
+        signupsAllowed = mkOption {
+          type = types.bool;
+          default = false;
+          description = "Whether new account registration is allowed (disable after initial setup).";
+        };
+        ipHeader = mkOption {
+          type = types.str;
+          default = "CF-Connecting-IP";
+          description = "HTTP header containing the real client IP behind reverse proxy / Cloudflare.";
+        };
+        backupDir = mkOption {
+          type = types.nullOr types.str;
+          default = "/var/backup/vaultwarden";
+          description = "Directory for automated daily Vaultwarden SQLite backups.";
+        };
+        environmentFile = mkOption {
+          type = types.listOf types.path;
+          default = [ ];
+          description = "Optional extra environment files (e.g. for ADMIN_TOKEN or SMTP_PASSWORD).";
+        };
+      };
       wsl = mkEnableOption "WSL Mode";
 
       # boot loader
@@ -335,10 +368,42 @@ in
         default = "segments";
       };
 
-      chromium.enable = mkOption {
-        type = types.bool;
-        default = true;
-        description = "Enable Chromium browser with managed policies";
+      chromium = {
+        enable = mkOption {
+          type = types.bool;
+          default = true;
+          description = "Enable Chromium browser with managed policies";
+        };
+        googleCredentialsItem = mkOption {
+          type = types.nullOr types.str;
+          default = "chromium-google";
+          description = "Bitwarden/rbw item providing GOOGLE_API_KEY, GOOGLE_DEFAULT_CLIENT_ID, and GOOGLE_DEFAULT_CLIENT_SECRET (null disables injection).";
+        };
+      };
+      bitwarden = {
+        enable = mkEnableOption "Bitwarden / Vaultwarden client toolchain (rbw + secrun)";
+        desktop = {
+          enable = mkOption {
+            type = types.bool;
+            default = mo.desktop.enable && !mo.system.wsl;
+            description = "Install Bitwarden Desktop GUI application";
+          };
+        };
+        baseUrl = mkOption {
+          type = types.str;
+          default = "https://vault.akiron.dev";
+          description = "Vaultwarden / Bitwarden server URL for rbw.";
+        };
+        email = mkOption {
+          type = types.nullOr types.str;
+          default = null;
+          description = "Optional Bitwarden account email; when null, preserve email in ~/.config/rbw/config.json.";
+        };
+        lockTimeout = mkOption {
+          type = types.ints.unsigned;
+          default = 300;
+          description = "Seconds before rbw-agent locks automatically when left unlocked.";
+        };
       };
       firefox.enable = mkEnableOption "Firefox";
       steam.enable = mkEnableOption "Steam";

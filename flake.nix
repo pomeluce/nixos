@@ -126,6 +126,16 @@
                   python -m unittest discover -s ${./home/niri} -p 'test_*.py' -v
                   touch "$out"
                 '';
+            secrun = pkgs.runCommand "secrun-check" { nativeBuildInputs = [ pkgs.python3 ]; } ''
+              export PYTHONDONTWRITEBYTECODE=1
+              python -m unittest discover -s ${./system/tools} -p 'test_*.py' -v
+              touch "$out"
+            '';
+            wsl-pinentry = pkgs.runCommand "wsl-pinentry-check" { nativeBuildInputs = [ pkgs.python3 ]; } ''
+              export PYTHONDONTWRITEBYTECODE=1
+              python -m unittest discover -s ${./home} -p 'test_wsl_pinentry.py' -v
+              touch "$out"
+            '';
             deadnix = pkgs.runCommand "deadnix-check" { } ''
               ${pkgs.deadnix}/bin/deadnix --fail ${./.}
               touch $out

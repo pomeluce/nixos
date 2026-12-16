@@ -74,9 +74,17 @@ let
         exit 1
       fi
 
+      sq="'"
+      dq='"'
       while IFS='=' read -r key val; do
         case "$key" in
           DISPLAY|WAYLAND_DISPLAY|XAUTHORITY|XDG_RUNTIME_DIR|DBUS_SESSION_BUS_ADDRESS|XDG_CURRENT_DESKTOP|GSK_RENDERER|GDK_BACKEND)
+            if [[ "$val" == \$"$sq"*"$sq" ]]; then
+              val="''${val:2:''${#val}-3}"
+              printf -v val '%b' "$val"
+            elif [[ "$val" == "$sq"*"$sq" || "$val" == "$dq"*"$dq" ]]; then
+              val="''${val:1:''${#val}-2}"
+            fi
             export "$key=$val"
             ;;
         esac

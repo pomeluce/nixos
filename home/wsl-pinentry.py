@@ -121,7 +121,10 @@ exit 1
     )
     if res.returncode == 0:
         raw_b64 = res.stdout.strip()
-        pin = base64.b64decode(raw_b64).decode("utf-8") if raw_b64 else ""
+        try:
+            pin = base64.b64decode(raw_b64, validate=True).decode("utf-8") if raw_b64 else ""
+        except (ValueError, UnicodeDecodeError):
+            return False, None
         return True, pin
     if res.returncode == 1:
         return True, None
@@ -230,7 +233,8 @@ def main() -> int:
             elif pin is None:
                 send(ERR_CANCELLED)
             else:
-                send(f"D {assuan_escape(pin)}")
+                if pin:
+                    send(f"D {assuan_escape(pin)}")
                 send("OK")
         elif cmd == "CONFIRM":
             lines = [p for p in (state["error"], state["desc"]) if p]

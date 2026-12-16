@@ -47,6 +47,43 @@ class WslPinentryTests(unittest.TestCase):
             ],
         )
 
+    def test_protocol_empty_pin_and_io_error(self):
+        out = io.StringIO()
+        with (
+            mock.patch("sys.stdin", io.StringIO("GETPIN\nGETPIN\nBYE\n")),
+            mock.patch("sys.stdout", out),
+            mock.patch.object(
+                wsl_pinentry,
+                "prompt_windows_pin",
+                side_effect=[(True, ""), (False, None)],
+            ),
+        ):
+            rc = wsl_pinentry.main()
+        self.assertEqual(rc, 0)
+        self.assertEqual(
+            out.getvalue().splitlines(),
+            [
+                "OK Pleased to meet you",
+                "OK",
+                wsl_pinentry.ERR_IO,
+                "OK closing connection",
+            ],
+        )
+
+    def test_prompt_windows_pin_rejects_corrupt_base64(self):
+        with (
+            mock.patch.object(wsl_pinentry, "find_wsl_interop", return_value="/run/WSL/1_interop"),
+            mock.patch("os.access", return_value=True),
+            mock.patch(
+                "subprocess.run",
+                return_value=mock.Mock(returncode=0, stdout="not-valid-base64!!!"),
+            ),
+        ):
+            self.assertEqual(
+                wsl_pinentry.prompt_windows_pin("t", "b", "ok", "cancel"),
+                (False, None),
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

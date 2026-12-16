@@ -181,6 +181,34 @@ class SecrunTests(unittest.TestCase):
             ],
         )
 
+    def test_run_secrun_locks_on_sync_failure(self):
+        calls: list[list[str]] = []
+
+        def fake_run(cmd, **kwargs):
+            calls.append(cmd)
+            if cmd == ["rbw", "unlocked"]:
+                return subprocess.CompletedProcess(cmd, 1, "", "")
+            if cmd == ["rbw", "sync"]:
+                raise subprocess.CalledProcessError(1, cmd, stderr="network error")
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+
+        with mock.patch("secrun.subprocess.run", side_effect=fake_run):
+            with self.assertRaises(secrun.SecrunError):
+                secrun.run_secrun(
+                    ["--sync", "-e", "SECRET=rbw://item", "--", "true"],
+                    base_env={"PATH": "/usr/bin"},
+                )
+
+        self.assertEqual(
+            calls,
+            [
+                ["rbw", "unlocked"],
+                ["rbw", "unlock"],
+                ["rbw", "sync"],
+                ["rbw", "lock"],
+            ],
+        )
+
     def test_run_secrun_keep_unlocked_skips_lock(self):
         calls: list[list[str]] = []
 

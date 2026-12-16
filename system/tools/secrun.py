@@ -21,7 +21,8 @@ Options:
   -f, --env-file <path>   Load KEY=VALUE pairs from an env file (repeatable)
   -e, --env <KEY=VALUE>   Set an environment variable or rbw:// reference (repeatable)
       --folder <name>     Default Bitwarden folder for rbw:// lookups
-      --no-dump           Preload libnodump.so (PR_SET_DUMPABLE=0) in child process
+      --no-dump           Preload libnodump.so (PR_SET_DUMPABLE=0) for regular CLI processes
+                          (incompatible with CLONE_NEWUSER sandboxes like Chromium)
       --keep-unlocked     Keep rbw unlocked after resolving secrets (default locks)
       --sync              Run `rbw sync` before resolving secrets
   -h, --help              Show this help message
@@ -232,7 +233,7 @@ def run_rbw_action(args: list[str], capture: bool = False) -> subprocess.Complet
         raise SecrunError(f"`{' '.join(args)}` failed{suffix}") from exc
 
 
-def ensure_rbw_unlocked(sync: bool) -> None:
+def ensure_rbw_unlocked() -> None:
     try:
         probe = subprocess.run(
             ["rbw", "unlocked"],
@@ -245,8 +246,6 @@ def ensure_rbw_unlocked(sync: bool) -> None:
 
     if probe.returncode != 0:
         run_rbw_action(["rbw", "unlock"])
-    if sync:
-        run_rbw_action(["rbw", "sync"])
 
 
 def resolve_rbw_ref(ref: RbwRef) -> str:
@@ -291,8 +290,10 @@ def run_secrun(
     resolved: dict[str, str] = {}
 
     if needs_rbw:
-        ensure_rbw_unlocked(opts.sync)
+        ensure_rbw_unlocked()
         try:
+            if opts.sync:
+                run_rbw_action(["rbw", "sync"])
             for key, value in pending.items():
                 if value.startswith(RBW_PREFIX):
                     ref = parse_rbw_uri(value, opts.default_folder)

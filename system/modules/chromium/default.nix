@@ -61,7 +61,7 @@ let
         if [[ "$skip_secrets" != "1" ]] && ((is_running == 0)); then
                   start_ts="$(date +%s)"
                   set +e
-                  ${lib.getExe secrunPkg} --no-dump \
+                  ${lib.getExe secrunPkg} \
                     -e ${lib.escapeShellArg "GOOGLE_API_KEY=rbw://${googleItem}/GOOGLE_API_KEY"} \
                     -e ${lib.escapeShellArg "GOOGLE_DEFAULT_CLIENT_ID=rbw://${googleItem}/GOOGLE_DEFAULT_CLIENT_ID"} \
                     -e ${lib.escapeShellArg "GOOGLE_DEFAULT_CLIENT_SECRET=rbw://${googleItem}/GOOGLE_DEFAULT_CLIENT_SECRET"} \

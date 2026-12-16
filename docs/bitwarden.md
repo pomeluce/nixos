@@ -1,6 +1,6 @@
 # Bitwarden / Vaultwarden 密码管理与密钥安全注入
 
-本文档记录本仓库中**自托管密码管理器（Vaultwarden）**与**命令行按需密钥注入（`rbw` + `secrun`）**的整体架构、公网部署方式、多端客户端配置（手机 / 网页插件 / 桌面 / WSL2 CLI）以及 Chromium `GOOGLE_*` 凭据迁移指南。
+本文档记录本仓库中**自托管密码管理器（Vaultwarden）**与**命令行按需密钥注入（`rbw` + `secrun`）**的整体架构、公网部署方式、多端客户端配置（手机 / 网页插件 / 桌面 / WSL2 CLI）以及 Chromium Google 凭据配置说明。
 
 相关模块分布如下：
 
@@ -144,7 +144,7 @@ secrun [OPTIONS] [--] <command> [args...]
 | `-e, --env KEY=VALUE` | 设置环境变量或 `rbw://` 引用（可多次指定） |
 | `-f, --env-file PATH` | 从模板文件批量读取 `KEY=VALUE`（支持 `#` 注释、`export `、引号） |
 | `--folder FOLDER` | 为未指定 `?folder=` 的 `rbw://` 引用提供默认文件夹 |
-| `--no-dump` | 注入 `libnodump.so` 保护运行中进程的环境变量与内存 |
+| `--no-dump` | 注入 `libnodump.so` 保护运行中普通 CLI/服务进程的环境变量与内存（不适用于使用 `CLONE_NEWUSER` 命名空间沙箱的 Chromium/Electron） |
 | `--keep-unlocked` | 执行完保持 `rbw` 解锁（默认执行前自动 `rbw lock`） |
 | `--sync` | 解析前先执行一次 `rbw sync` |
 
@@ -172,28 +172,24 @@ secrun --no-dump -f .env.secrun -- ./start.sh
 
 ---
 
-## 五、Chromium `GOOGLE_*` 密钥迁移
+## 五、Chromium Google 凭据配置
 
-此前 `GOOGLE_API_KEY`、`GOOGLE_DEFAULT_CLIENT_ID`、`GOOGLE_DEFAULT_CLIENT_SECRET` 通过 `sops-nix` 以 `marcus:0400` 暴露在 `/run/secrets/`，同 UID 任意进程均可直接读取。现已改为由 Chromium 启动器在冷启动时通过 `secrun --no-dump` 按需注入。
+Chromium 的账号同步与 Google API 凭据依赖 Bitwarden：冷启动时由启动器通过 `secrun` 从 `rbw` 按需读取并注入环境，随后在启动 Chromium 前立即执行 `rbw lock`，不在磁盘或常驻环境变量中保留明文密钥。（启动 Chromium 时不启用 `--no-dump`，因为 Linux 下 `PR_SET_DUMPABLE=0` 会令 `/proc/self/{uid_map,gid_map,setgroups}` 归属 `root`，导致 Chromium/Electron 的非特权 `CLONE_NEWUSER` 沙箱启动失败。）
 
-1. **查看旧密钥值**（仓库里的 [`secrets/google.yaml`](../secrets/google.yaml) 仍保留）：
-   ```bash
-   sopsctl -d secrets/google.yaml
-   ```
-2. **录入 Bitwarden**：
-   - 在 Bitwarden 客户端中新建一个 Login/Secure Note 条目，名称为 **`chromium-google`**。
-   - 添加 3 个自定义文本/隐藏字段（Custom Fields，名称必须严格一致）：
+1. **在 Bitwarden 中录入条目**：
+   - 新建一个 Login / Secure Note 条目，默认名称为 **`chromium-google`**（可通过 `mo.programs.chromium.googleCredentialsItem` 自定义，设为 `null` 则禁用注入）。
+   - 添加 3 个自定义文本/隐藏字段（Custom Fields，字段名必须严格一致）：
      - `GOOGLE_API_KEY`
      - `GOOGLE_DEFAULT_CLIENT_ID`
      - `GOOGLE_DEFAULT_CLIENT_SECRET`
-3. **同步并测试冷启动**：
+2. **同步并冷启动验证**：
    ```bash
    rbw sync
    chromium
    ```
-   - 冷启动时会弹出 `pinentry-qt` 要求解锁，随后 `rbw` 立即锁定并以 `PR_SET_DUMPABLE=0` 启动 Chromium。
+   - 冷启动时会弹出 `pinentry-qt` 要求解锁，读取 3 个字段后 `rbw` 立即自动锁定并拉起 Chromium。
    - 已打开 Chromium 后，点击外部链接或新开窗口会检测 `SingletonLock` 对应进程存活，直接转发到现有实例，**不会重复弹密码窗**。
-   - 迁移完成前如急需打开浏览器，可用应急开关跳过注入：`CHROMIUM_SKIP_GOOGLE_SECRETS=1 chromium`。
+   - 如需临时跳过 Google 凭据注入直接启动，可执行：`CHROMIUM_SKIP_GOOGLE_SECRETS=1 chromium`。
 
 ---
 

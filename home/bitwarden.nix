@@ -16,9 +16,17 @@ let
       pkgs.systemd
     ];
     text = ''
+      sq="'"
+      dq='"'
       while IFS='=' read -r key val; do
         case "$key" in
           DISPLAY|WAYLAND_DISPLAY|XAUTHORITY|XDG_RUNTIME_DIR|DBUS_SESSION_BUS_ADDRESS|XDG_CURRENT_DESKTOP|QT_QPA_PLATFORM|QT_QPA_PLATFORMTHEME|QT_WAYLAND_DISABLE_WINDOWDECORATION|QT_AUTO_SCREEN_SCALE_FACTOR|QT_ENABLE_HIGHDPI_SCALING|QT_SCREEN_SCALE_FACTORS|QT_IM_MODULE|XMODIFIERS)
+            if [[ "$val" == \$"$sq"*"$sq" ]]; then
+              val="''${val:2:''${#val}-3}"
+              printf -v val '%b' "$val"
+            elif [[ "$val" == "$sq"*"$sq" || "$val" == "$dq"*"$dq" ]]; then
+              val="''${val:1:''${#val}-2}"
+            fi
             export "$key=$val"
             ;;
         esac
@@ -60,6 +68,12 @@ in
           }
         else
           null;
+    };
+
+    home.file = lib.mkIf (cfg.email != null) {
+      "${config.xdg.configHome}/rbw/config.json".onChange = ''
+        ${pkgs.rbw}/bin/rbw stop-agent >/dev/null 2>&1 || true
+      '';
     };
 
     home.activation.ensureRbwConfig = lib.mkIf (cfg.email == null) (

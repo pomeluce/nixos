@@ -19,6 +19,7 @@
         adapterName = "/dev/dri/by-path/pci-0000:00:02.0-render";
         primaryOutput = "eDP-1";
       };
+      remote.unattended.enable = true;
       docker = true;
       postgres = true;
 

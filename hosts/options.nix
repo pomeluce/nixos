@@ -74,6 +74,16 @@ in
         };
       };
       postgres = mkEnableOption "PostgreSQL Support";
+      remote = {
+        unattended = {
+          enable = mkEnableOption "Unattended remote access mode toggled via ractl auto";
+          lockOnAutoLogin = mkOption {
+            type = types.bool;
+            default = true;
+            description = "Immediately lock the graphical session via Noctalia after unattended autologin";
+          };
+        };
+      };
       sunshine = {
         enable = mkEnableOption "Sunshine desktop streaming host";
         autoStart = mkOption {

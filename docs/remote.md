@@ -9,7 +9,7 @@
 - [`system/services/mihomo.nix`](../system/services/mihomo.nix) — TUN 模式下对 Tailscale 网段的路由与规则排除
 - [`system/services/others.nix`](../system/services/others.nix) — 仅公钥登录的 OpenSSH 与 Mosh 服务端
 - [`system/modules/opengl.nix`](../system/modules/opengl.nix) — Intel 核显视频编解码驱动（`intel-media-driver`、`vpl-gpu-rt`）
-- [`system/tools/ractl.nix`](../system/tools/ractl.nix) — `ractl` 一键启停与状态检查工具
+- [`system/tools/ractl.nix`](../system/tools/ractl.nix) — `ractl` 一键启停、无人值守（`ractl auto`）与状态检查工具
 
 > 关于 NVIDIA 独显热直通与 Looking Glass 详情，见 [passthrough.md](./passthrough.md)。
 
@@ -36,7 +36,7 @@ ltb16p 被控端 (NixOS + Niri + Intel 核显 + Mihomo)
 
 ### 核心不变量
 
-1. **平时零后台占用（按需启停）**：`tailscaled.service` 与用户级 `sunshine.service` 均配置为 `autoStart = false`，开机或登录桌面不会自启，平时对内存、CPU、网络路由无任何影响；需要时通过 `ractl on/off` 控制。
+1. **平时零后台占用（按需启停）**：`tailscaled.service` 与用户级 `sunshine.service` 均配置为 `autoStart = false`，开机或登录桌面不会自启，平时对内存、CPU、网络路由无任何影响；需要时通过 `ractl on/off` 临时启停，长期出差需要抗重启时再通过 `ractl auto on/off` 动态切换无人值守持久化。
 2. **不占用 NVIDIA 独显**：Sunshine 绑定 Intel 核显渲染节点（`/dev/dri/by-path/pci-0000:00:02.0-render`）走 VA-API 硬编，不触碰 NVIDIA 显卡，避免与 `libvirt` VFIO GPU 热直通的 `fuser -k -9 /dev/nvidia*` 冲突。
 3. **与 Mihomo TUN 模式共存**：`mihomo.nix` 在 `tun.route-exclude-address` 与分流 `rules` 中排除了 `100.64.0.0/10` 与 `fd7a:115c:a1e0::/48`，且 Tailscale 禁用 DNS 接管；同时由于 `tailscaled` 会给自身流量打 `fwmark 0x80000`（`ip rule` 优先级 `5210`，高于 Mihomo TUN 的 `9002`）从而绕过透明代理，`tailscale.nix` 在启用 `mo.system.mihomo` 时会自动为 `tailscaled` 注入 `HTTP_PROXY`/`HTTPS_PROXY=http://127.0.0.1:7890`（控制面 HTTPS 走 Mihomo 代理，WireGuard P2P UDP 仍直出物理网卡）。
 4. **安全边界**：`services.sunshine.openFirewall = false` 且 `programs.mosh.openFirewall = false`，仅信任 `tailscale0` 接口，不在局域网或公网暴露串流与 Mosh 端口。
@@ -120,6 +120,7 @@ mo.system = {
     adapterName = "/dev/dri/by-path/pci-0000:00:02.0-render";
     primaryOutput = "eDP-1";
   };
+  remote.unattended.enable = true;
 };
 ```
 
@@ -128,6 +129,8 @@ mo.system = {
 - `mo.system.tailscale.autoStart` / `mo.system.sunshine.autoStart`：默认为 `false`；若需长期固定开机自动就绪，可设为 `true`。
 - `mo.system.sunshine.primaryOutput`：指定单屏集中模式下保留的主显示输出（`ltb16p` 为 `"eDP-1"`），连入时自动关闭其他副屏，断开后自动恢复。
 - `mo.system.sunshine.settings`：可覆盖或补充 `services.sunshine.settings`（例如双屏模式下通过 `output_name` 指定默认抓取哪块屏）。
+- `mo.system.remote.unattended.enable`：是否编译并启用 `ractl auto` 无人值守运行时切换能力（本身默认未激活，不影响日常开关机）。
+- `mo.system.remote.unattended.lockOnAutoLogin`：默认为 `true`，无人值守 SDDM 自动登录到图形会话后立即调用 Noctalia 锁屏（保持默认背光状态，不主动关闭显示器）。
 
 ### 2. 首次初始化步骤
 
@@ -158,12 +161,34 @@ mo.system = {
 以普通用户运行（不要带 `sudo` 包装，`tailscaled` 权限会在内部按需提权）：
 
 ```bash
-ractl on      # 启动 tailscaled（自动设置 --accept-dns=false）与 sunshine.service
-ractl status  # 查看 tailscaled / sunshine 状态、Tailscale IPv4、SSH 端口与 Mosh 状态
-ractl off     # 停止 sunshine.service 与 tailscaled.service
+ractl on             # 启动 tailscaled（自动设置 --accept-dns=false）与 sunshine.service
+ractl status         # 查看 tailscaled / sunshine 状态、无人值守模式、Tailscale IPv4、SSH 与 Mosh 状态
+ractl off            # 停止 sunshine.service 与 tailscaled.service（不修改无人值守开机持久化）
+ractl auto on        # 开启完整无人值守模式（抗重启：Tailscale + SDDM 自动登录 + 锁屏 + Sunshine）
+ractl auto on --ssh  # 开启轻量无人值守模式（仅开机自启 Tailscale，不配置桌面自动登录）
+ractl auto off       # 取消无人值守开机持久化（保留当前正在运行的远程服务不断线）
 ```
 
-### 4. Sunshine 暴露的应用项说明
+### 4. 无人值守模式（重启自动恢复）
+
+当需要出差长期无人值守（防止期间更新重建或意外断电重启后停在 SDDM 界面无法远程）时，可通过 `ractl auto` 在不改动 Nix 配置、不重新 `nixos-rebuild` 的情况下动态切换开机持久化：
+
+- **`ractl auto on`（`full` 模式，默认）**：
+  1. 写入持久化标记 `/var/lib/ractl/unattended` 与 `/var/lib/ractl/unattended-desktop`，并动态生成 SDDM drop-in `/etc/sddm.conf.d/90-ractl-unattended.conf`（`User=marcus`、`Session=niri.desktop`、`Relogin=false`），同时立即拉起当前 `tailscaled` 与 `sunshine.service`（不锁当前桌面）。
+  2. 重启后，系统单元 `ractl-unattended.service`（通过 `ConditionPathExists` 触发）在联网后自启 `tailscaled` 并确保 `--accept-dns=false`。
+  3. SDDM 自动进入 `niri` 会话，用户单元 `ractl-unattended-session.service` 轮询等待 Noctalia IPC 就绪后立即执行 `noctalia msg session lock` 锁屏（屏幕背光与正常锁屏保持一致），随后启动 `sunshine.service`。
+  4. 控制端可随时通过 SSH/Mosh 或 Moonlight 连入，在 Noctalia 锁屏界面输入密码即可进入桌面。
+- **`ractl auto on --ssh`（`ssh` 模式，轻量）**：
+  仅写入 `/var/lib/ractl/unattended` 并清理 SDDM 自动登录 drop-in；重启后仅自动拉起 `tailscaled` 供 SSH/Mosh 维护，停留在普通 SDDM 密码登录界面。
+- **`ractl auto off`**：
+  仅删除 `/var/lib/ractl/unattended*` 与 `/etc/sddm.conf.d/90-ractl-unattended.conf` 持久化配置，**不会停止当前正在运行的 `tailscaled` 与 `sunshine`**（因此在 SSH/Moonlight 远程会话中也能安全取消，不会把自己踢下线）；若需同时停掉当前服务，再执行 `ractl off`。
+
+> **无人值守使用前提**：
+> 1. 若未插网线而是使用 Wi-Fi，需在 NetworkManager 中将该 Wi-Fi 连接勾选「**所有用户可连接**」（配置保存在系统级 `/etc/NetworkManager/system-connections/`），否则开机登录前无法自动连网。
+> 2. SDDM 自动登录不经过密码认证，登录时 GNOME Keyring 处于锁定状态；在 Moonlight 连接后于 Noctalia 锁屏页输入用户密码（或首次弹出解锁框）即可解锁。
+> 3. [`system/modules/desktop/wayland.nix`](../system/modules/desktop/wayland.nix) 已设置 `HandleLidSwitchExternalPower = "ignore"`，插电合盖不会休眠；出差保持插电即可（如需断电来电自启，可在主板 BIOS 开启 Restore on AC Power Loss）。
+
+### 5. Sunshine 暴露的应用项说明
 
 [`system/services/sunshine.nix`](../system/services/sunshine.nix) 通过 `sunshine-niri-prep` 提供了三个 Moonlight 入口：
 
@@ -175,14 +200,17 @@ ractl off     # 停止 sunshine.service 与 tailscaled.service
 
 > 若笔记本内置屏（`eDP-1`）EDID 仅提供 `3200x2000`，而客户端为 `1920x1080`（16:9），`Auto Resolution` 找不到完全匹配的硬件模式时会安全跳过切换，不会破坏现有布局。
 
-### 5. 出差离家前检查清单
+### 6. 出差离家前检查清单
 
-1. **电源与网络**：插好电源适配器；家里条件允许优先插**有线网线**，避免无线网卡节能休眠。
+1. **电源与网络**：插好电源适配器；家里条件允许优先插**有线网线**，避免无线网卡节能休眠（若用 Wi-Fi 请确认已勾选系统级「所有用户可连接」）。
 2. **屏幕与盖子状态**：保持半合盖或开盖，**不要拔显示器**；**不要使用 `Mod+Shift+P`（`power-off-monitors`）**——KMS 抓屏需要活跃显示输出，直接把屏幕物理亮度调至最低（`0%`）即可达到护屏省电效果。
 3. **启动服务并锁屏**：
 
    ```bash
+   # 仅本次会话开启远程：
    ractl on
+   # 或需要抗重启无人值守（含开机 SDDM 自动登录 + 立即锁屏 + Sunshine）：
+   ractl auto on
    ractl status
    ```
 
@@ -525,6 +553,13 @@ tailscale ping <对端-Tailscale-IP>
 ractl status
 ractl on
 ractl off
+ractl auto on
+ractl auto on --ssh
+ractl auto off
+
+# 无人值守开机与登录自锁屏日志
+journalctl -u ractl-unattended.service -b
+journalctl --user -u ractl-unattended-session.service -b
 
 # Tailscale 节点与打洞路径检查
 tailscale status

@@ -61,6 +61,42 @@ let
     '';
   };
 
+  desktopAskpass = pkgs.writeShellApplication {
+    name = "desktop-ssh-askpass";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.systemd
+      pkgs.zenity
+    ];
+    text = ''
+      # Only handle ssh-agent confirmation prompts (`ssh-add -c`).
+      if [[ "''${SSH_ASKPASS_PROMPT:-}" != "confirm" ]]; then
+        exit 1
+      fi
+
+      while IFS='=' read -r key val; do
+        case "$key" in
+          DISPLAY|WAYLAND_DISPLAY|XAUTHORITY|XDG_RUNTIME_DIR|DBUS_SESSION_BUS_ADDRESS|XDG_CURRENT_DESKTOP|GSK_RENDERER|GDK_BACKEND)
+            export "$key=$val"
+            ;;
+        esac
+      done < <(systemctl --user show-environment 2>/dev/null || true)
+
+      if [[ -z "''${WAYLAND_DISPLAY:-}" && -z "''${DISPLAY:-}" ]]; then
+        exit 1
+      fi
+
+      exec zenity --question \
+        --no-markup \
+        --title="SSH Agent Confirmation" \
+        --text="''${1:-Allow SSH key usage?}" \
+        --ok-label="Allow" \
+        --cancel-label="Deny" \
+        --default-cancel \
+        </dev/null >/dev/null
+    '';
+  };
+
   deployPublicKey =
     {
       name,
@@ -95,18 +131,17 @@ let
 in
 lib.mkMerge [
   (lib.mkIf mo.programs.ssh.enableKey {
-    services.ssh-agent = {
-      enable = true;
-      askpassword = lib.mkIf isDesktop {
-        enable = true;
-        program = "${pkgs.seahorse}/libexec/seahorse/ssh-askpass";
-      };
-    };
+    services.ssh-agent.enable = true;
 
-    systemd.user.services.ssh-agent.Service.Environment = lib.mkIf isWSL [
-      "SSH_ASKPASS=${lib.getExe wslAskpass}"
-      "SSH_ASKPASS_REQUIRE=force"
-    ];
+    systemd.user.services.ssh-agent.Service.Environment =
+      lib.optionals isDesktop [
+        "SSH_ASKPASS=${lib.getExe desktopAskpass}"
+        "SSH_ASKPASS_REQUIRE=force"
+      ]
+      ++ lib.optionals isWSL [
+        "SSH_ASKPASS=${lib.getExe wslAskpass}"
+        "SSH_ASKPASS_REQUIRE=force"
+      ];
 
     home.activation.ensureSSH = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       set -euo pipefail

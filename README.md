@@ -206,12 +206,15 @@ On initial Home Manager activation, `niri-initialize-layout --ensure` captures t
 `system/tools/ractl.nix` packages a `ractl` wrapper when `mo.system.tailscale.enable` or `mo.system.sunshine.enable` is enabled:
 
 ```sh
-ractl on      # Start tailscaled (keeping --accept-dns=false) and Sunshine
-ractl off     # Stop Sunshine and tailscaled
-ractl status  # Show service state, Tailscale IPv4, OpenSSH ports, and Mosh status
+ractl on             # Start tailscaled (keeping --accept-dns=false) and Sunshine
+ractl off            # Stop Sunshine and tailscaled (keeps unattended boot state)
+ractl status         # Show service state, unattended mode, Tailscale IPv4, OpenSSH ports, and Mosh status
+ractl auto on        # Persist unattended boot mode (Tailscale + SDDM autologin + Noctalia lock + Sunshine)
+ractl auto on --ssh  # Persist SSH-only unattended boot mode (Tailscale only, no desktop autologin)
+ractl auto off       # Disable unattended boot persistence without stopping active remote services
 ```
 
-Both `tailscaled.service` and `sunshine.service` default to `autoStart = false`, so they do not start on boot or login unless explicitly requested.
+Both `tailscaled.service` and `sunshine.service` default to `autoStart = false`, so they do not start on boot or login unless explicitly requested. When `mo.system.remote.unattended.enable` is true, `ractl auto` toggles boot persistence via `/var/lib/ractl/` and an SDDM autologin drop-in without requiring a rebuild.
 
 For full host (`ltb16p`) and Windows client setup, Moonlight shortcuts, SSH/Mosh usage, and troubleshooting, see [docs/remote.md](docs/remote.md).
 

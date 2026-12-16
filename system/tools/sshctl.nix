@@ -134,7 +134,10 @@ in
               exit 1
             fi
 
-            exec /run/wrappers/bin/sudo "$0" --_root-load "$ttl"
+            local rc=0
+            /run/wrappers/bin/sudo "$0" --_root-load "$ttl" || rc=$?
+            /run/wrappers/bin/sudo -k 2>/dev/null || true
+            exit "$rc"
           }
 
           case "''${1:-}" in

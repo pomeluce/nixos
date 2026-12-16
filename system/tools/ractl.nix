@@ -159,6 +159,7 @@ in
             export LC_ALL=C
 
             TS_ENABLED=${lib.boolToString tsEnabled}
+            TS_DISABLE_DIRECT=${lib.boolToString mo.system.tailscale.disableDirect}
             SUNSHINE_ENABLED=${lib.boolToString sunshineEnabled}
             MOSH_ENABLED=${lib.boolToString mo.system.mosh}
             MIHOMO_ENABLED=${lib.boolToString mo.system.mihomo}
@@ -214,6 +215,11 @@ in
                 local ts_service ts_ip ts_state
                 ts_service="$(systemctl is-active tailscaled.service 2>/dev/null || true)"
                 echo "tailscaled.service : $ts_service"
+                if [[ "$TS_DISABLE_DIRECT" == "true" ]]; then
+                  echo "Tailscale path     : relay-only (direct UDP disabled)"
+                else
+                  echo "Tailscale path     : auto (direct UDP + relay)"
+                fi
                 if [[ "$ts_service" == "active" ]]; then
                   ts_state="$(tailscale status --json --peers=false 2>/dev/null | jq -r '.BackendState // "unknown"' || echo "unknown")"
                   ts_ip="$(tailscale ip -4 2>/dev/null | head -n1 || true)"

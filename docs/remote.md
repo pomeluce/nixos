@@ -18,7 +18,7 @@
 ```text
 Windows 控制端 (Tailscale + Moonlight + Windows Terminal / WSL2)
          │
-         │  Tailscale WireGuard P2P 加密隧道（仅经由 tailscale0）
+         │  Tailscale WireGuard 加密隧道（仅中继：阿里云 Peer Relay UDP 40000 + 自建 DERP 3443/3478）
          ▼
 ltb16p 被控端 (NixOS + Niri + Intel 核显 + Mihomo)
    ├── 图形开发通道：Sunshine（KMS 抓屏 + Intel VA-API 硬编）
@@ -29,7 +29,7 @@ ltb16p 被控端 (NixOS + Niri + Intel 核显 + Mihomo)
 
 | 组件            | 角色                       | 设计说明                                                                                  |
 | --------------- | -------------------------- | ----------------------------------------------------------------------------------------- |
-| **Tailscale**   | 组网与加密隧道             | 仅开启 UDP `41641` 用于 NAT 打洞，信任 `tailscale0`；通过 `--accept-dns=false` 避免 DNS 冲突 |
+| **Tailscale**   | 组网与加密隧道             | `disableDirect = true`（`TS_DEBUG_NEVER_DIRECT_UDP=true`，关闭入站 UDP `41641`），信任 `tailscale0`；`--accept-dns=false` 避免 DNS 冲突 |
 | **Sunshine**    | 远程桌面推流服务端         | `capSysAdmin = true`（KMS 抓屏，无 Wayland 授权弹窗），`openFirewall = false` 禁止局域网暴露 |
 | **Moonlight**   | Windows 控制端串流客户端   | 硬件解码，支持客户端自适应分辨率与全屏快捷键捕获                                          |
 | **OpenSSH/Mosh**| 命令行开发与兜底恢复通道   | `Mosh` 不开放公网/局域网防火墙，仅经由 `tailscale0` 可达，抗弱网切换不断线                |
@@ -38,8 +38,8 @@ ltb16p 被控端 (NixOS + Niri + Intel 核显 + Mihomo)
 
 1. **平时零后台占用（按需启停）**：`tailscaled.service` 与用户级 `sunshine.service` 均配置为 `autoStart = false`，开机或登录桌面不会自启，平时对内存、CPU、网络路由无任何影响；需要时通过 `ractl on/off` 临时启停，长期出差需要抗重启时再通过 `ractl auto on/off` 动态切换无人值守持久化。
 2. **不占用 NVIDIA 独显**：Sunshine 绑定 Intel 核显渲染节点（`/dev/dri/by-path/pci-0000:00:02.0-render`）走 VA-API 硬编，不触碰 NVIDIA 显卡，避免与 `libvirt` VFIO GPU 热直通的 `fuser -k -9 /dev/nvidia*` 冲突。
-3. **与 Mihomo TUN 模式共存**：`mihomo.nix` 在 `tun.route-exclude-address` 与分流 `rules` 中排除了 `100.64.0.0/10` 与 `fd7a:115c:a1e0::/48`，且 Tailscale 禁用 DNS 接管；同时由于 `tailscaled` 会给自身流量打 `fwmark 0x80000`（`ip rule` 优先级 `5210`，高于 Mihomo TUN 的 `9002`）从而绕过透明代理，`tailscale.nix` 在启用 `mo.system.mihomo` 时会自动为 `tailscaled` 注入 `HTTP_PROXY`/`HTTPS_PROXY=http://127.0.0.1:7890`（控制面 HTTPS 走 Mihomo 代理，WireGuard P2P UDP 仍直出物理网卡）。
-4. **安全边界**：`services.sunshine.openFirewall = false` 且 `programs.mosh.openFirewall = false`，仅信任 `tailscale0` 接口，不在局域网或公网暴露串流与 Mosh 端口。
+3. **与 Mihomo TUN 模式共存**：`mihomo.nix` 在 `tun.route-exclude-address` 与分流 `rules` 中排除了 `100.64.0.0/10` 与 `fd7a:115c:a1e0::/48`，且 Tailscale 禁用 DNS 接管；同时由于 `tailscaled` 会给自身流量打 `fwmark 0x80000`（`ip rule` 优先级 `5210`，高于 Mihomo TUN 的 `9002`）从而绕过透明代理，`tailscale.nix` 在启用 `mo.system.mihomo` 时会自动为 `tailscaled` 注入 `HTTP_PROXY`/`HTTPS_PROXY=http://127.0.0.1:7890`（控制面 HTTPS 走 Mihomo 代理），同时通过 `noProxySecrets = [ "VPS_ALIYUN_IP" ]` 将自建中继服务器 IP 写入 `NO_PROXY`（自建 `derper` 与 WireGuard/Peer Relay UDP 均直出物理网卡，不被机场代理波动影响）。
+4. **安全边界**：`services.sunshine.openFirewall = false` 且 `programs.mosh.openFirewall = false`，仅信任 `tailscale0` 接口，不在局域网或公网暴露串流与 Mosh 端口；开启 `disableDirect = true` 时同时关闭 `tailscale` 入站 UDP `41641`。
 
 ---
 
@@ -47,20 +47,23 @@ ltb16p 被控端 (NixOS + Niri + Intel 核显 + Mihomo)
 
 这套远程方案按 **「组网选路 → 代理路由隔离 → 抓屏硬编 → 合成器单屏适配 → 按需零占用」** 五层协同工作：
 
-### 1. 组网与择路原理（Tailscale 控制面 / P2P / Peer Relay / DERP）
+### 1. 组网与择路原理（禁用直连 + 自建 Peer Relay + 自建 DERP）
 
 ```text
-控制面：tailscaled ──(HTTPS/Noise, 仅交换密钥/NetMap/STUN)──▶ controlplane.tailscale.com
-数据面：ltpt14p ◄── 优先 P2P UDP (IPv6 / UDP 41641 打洞) ──▶ ltb16p
-                   └─ 打洞失败 ─▶ 国内轻量云 Peer Relay (UDP 40000, 纯 UDP-over-UDP)
-                                  └─ 不可达 ─▶ 官方 DERP (HTTPS/TCP 443 兜底)
+控制面：tailscaled ──(HTTPS/Noise, 经 Mihomo 7890, 仅交换密钥/NetMap)──▶ controlplane.tailscale.com
+信令面：ltpt14p ◄── 阿里云自建 derper (TCP 3443 / STUN UDP 3478, ACL OmitDefaultRegions=true 禁官方 DERP) ──▶ ltb16p
+数据面：ltpt14p ◄── [TS_DEBUG_NEVER_DIRECT_UDP 禁用直连] ──▶ 阿里云 Peer Relay (UDP 40000, 纯 UDP-over-UDP) ◄── ltb16p
+                    └─ UDP 受限时兜底 ─▶ 阿里云自建 derper (TCP 3443)
 ```
 
-- **控制面与数据面分离**：`controlplane.tailscale.com` 只负责下发公钥、节点列表（NetMap）与公网映射探测（STUN），实际桌面图像、音频与 SSH 流量全部端到端加密（WireGuard），不经官方控制服务器。
-- **三级数据通路降级**：
-  1. **P2P 直连**：两端优先通过公网 IPv6 或 IPv4 UDP `41641`（Disco/STUN 打洞）直连，延迟最低；
-  2. **国内轻量云 Peer Relay（UDP `40000`）**：当手机热点/酒店网络属于对称 NAT 且无公网 IPv6 时，经 ACL `grants`（`tailscale.com/cap/relay`）授权后由国内轻量云服务器（如阿里云轻量应用服务器）做纯 UDP-over-UDP 中继，国内往返延迟通常在 30~70ms，并避免传统 DERP（TLS/TCP）在丢包时出现 TCP-over-TCP 队头阻塞；
-  3. **官方 DERP（TCP `443`）**：仅在 UDP 端口全面受限时作为最后兜底。
+- **控制面与数据面分离**：`controlplane.tailscale.com` 只负责下发公钥、节点列表（NetMap）与 ACL 策略，实际桌面图像、音频与 SSH 流量全部端到端加密（WireGuard），不经官方服务器。
+- **为什么既禁直连又禁用官方 DERP**：
+  - 实测中部分国内运营商间的 P2P UDP 直连或海外官方 DERP 在持续大码率 Moonlight 串流下抖动/丢包严重；
+  - `ltb16p` 启用 `mo.system.tailscale.disableDirect = true`（底层向 `tailscaled` 注入 `TS_DEBUG_NEVER_DIRECT_UDP=true` 并收口入站 UDP `41641`）后，客户端单端即可抑制直连 `disco.Ping`，把所有对端流量锁定到中继；
+  - Tailscale 的 **Peer Relay（UDP `40000`）** 在建连前仍需经由 DERP 交换 `AllocateUDPRelayEndpoint` / `CallMeMaybeVia` 握手信令，因此若要在 ACL 中通过 `"OmitDefaultRegions": true` 彻底禁用官方 DERP，必须在同一台阿里云轻量云上部署**自建 `derper`**（Region `900`）承接信令与 TCP 兜底。
+- **两级纯自建数据/信令通路**：
+  1. **国内轻量云 Peer Relay（UDP `40000`，主数据通道）**：纯 UDP-over-UDP 转发，延迟稳定在几十毫秒，避免传统 DERP（TLS/TCP）的队头阻塞；
+  2. **同机自建 `derper`（TCP `3443` + STUN UDP `3478`，信令 + 兜底）**：使用自签名 IP 证书（`sha256-raw` 指纹校验）+ `--verify-clients` 鉴权，**无需域名与 ICP 备案**，彻底隔离 Tailscale 官方公开 DERP。
 
 ### 2. 与 Mihomo TUN 共存的策略路由原理
 
@@ -68,7 +71,7 @@ Linux 下 `tailscaled` 与 `mihomo`（TUN 模式）都依赖策略路由（`ip r
 
 | `ip rule` 优先级 | 匹配条件                          | 目标路由表 / 网卡        | 流量归属                                                 |
 | ---------------- | --------------------------------- | ------------------------ | -------------------------------------------------------- |
-| `5210`           | `fwmark 0x80000/0xff0000`         | `main`（物理网卡）       | `tailscaled` 自身 WireGuard UDP（P2P 与 Peer Relay `40000`）|
+| `5210`           | `fwmark 0x80000/0xff0000`         | `main`（物理网卡）       | `tailscaled` 自身 WireGuard UDP（Peer Relay `40000` / STUN `3478`）与 `NO_PROXY` 直连信令 |
 | `5270`           | 所有目标为 Tailnet 网段的包       | `table 52`（`tailscale0`）| 节点间业务流量（Moonlight / SSH / Mosh）                 |
 | `9002`           | `not iif lo`（未被 TUN 排除的包） | `table 2022`（`Meta`）   | 普通应用上网流量，进入 Mihomo 代理分流                   |
 
@@ -76,7 +79,7 @@ Linux 下 `tailscaled` 与 `mihomo`（TUN 模式）都依赖策略路由（`ip r
 
 1. **Tailnet 业务流量不进 Mihomo**：[`mihomo.nix`](../system/services/mihomo.nix) 在 `tun.route-exclude-address` 与 `rules` 中排除了 `100.64.0.0/10` 与 `fd7a:115c:a1e0::/48`，Moonlight/SSH 包直接进 `tailscale0`。
 2. **WireGuard UDP 隧道包不套娃**：`tailscaled` 给底层 UDP socket 打上 `fwmark 0x80000`，命中 `5210` 后直接从物理网卡发出，不会再绕进 `Meta`（`9002`）。
-3. **Tailscale 控制面经本地代理出站**：正因为 `5210` 优先于 `9002`，`tailscaled` 访问 `controlplane.tailscale.com` 默认会绕过 Mihomo 直连国内 ISP 导致超时；[`tailscale.nix`](../system/services/tailscale.nix) 在开启 `mihomo` 时注入 `HTTP_PROXY`/`HTTPS_PROXY=http://127.0.0.1:7890`，使控制面 HTTPS 走代理而 WireGuard UDP 保持直出，同时以 `--accept-dns=false` 避免与 Mihomo `dns-hijack` 冲突。
+3. **控制面走代理、国内自建 `derper` 直出**：正因为 `5210` 优先于 `9002`，`tailscaled` 访问海外 `controlplane.tailscale.com` 需要经由 [`tailscale.nix`](../system/services/tailscale.nix) 注入的 `HTTP_PROXY`/`HTTPS_PROXY=http://127.0.0.1:7890` 出站；而通过 `noProxySecrets = [ "VPS_ALIYUN_IP" ]` 生成的 `EnvironmentFile` 会将阿里云公网 IP 写入 `NO_PROXY`，使连接自建 `derper`（TCP `3443`）的信令直出物理网卡（命中 `5210`），不经过海外机场代理，同时以 `--accept-dns=false` 避免与 Mihomo `dns-hijack` 冲突。
 
 ### 3. KMS 抓屏、Intel VA-API 硬编与 VFIO 显卡直通解耦原理
 
@@ -114,7 +117,11 @@ Sunshine ──▶ /dev/dri/by-path/pci-0000:00:02.0-render (iHD_drv_video.so) �
 ```nix
 mo.system = {
   mosh = true;
-  tailscale.enable = true;
+  tailscale = {
+    enable = true;
+    disableDirect = true;
+    noProxySecrets = [ "VPS_ALIYUN_IP" ];
+  };
   sunshine = {
     enable = true;
     adapterName = "/dev/dri/by-path/pci-0000:00:02.0-render";
@@ -127,6 +134,8 @@ mo.system = {
 可用选项定义见 [`hosts/options.nix`](../hosts/options.nix)：
 
 - `mo.system.tailscale.autoStart` / `mo.system.sunshine.autoStart`：默认为 `false`；若需长期固定开机自动就绪，可设为 `true`。
+- `mo.system.tailscale.disableDirect`：默认为 `false`；设为 `true` 时注入 `TS_DEBUG_NEVER_DIRECT_UDP=true` 并关闭防火墙入站 UDP `41641`，彻底禁用 P2P 直连并强制走中继。
+- `mo.system.tailscale.noProxyHosts` / `mo.system.tailscale.noProxySecrets`：在开启 `mo.system.mihomo` 时向 `tailscaled` 的 `NO_PROXY` 追加纯文本地址或 `secrets/vps.yaml` 中的 SOPS 密钥（通过 `EnvironmentFile` 渲染注入），让自建 `derper` 直连而不绕行 Mihomo。
 - `mo.system.sunshine.primaryOutput`：指定单屏集中模式下保留的主显示输出（`ltb16p` 为 `"eDP-1"`），连入时自动关闭其他副屏，断开后自动恢复。
 - `mo.system.sunshine.settings`：可覆盖或补充 `services.sunshine.settings`（例如双屏模式下通过 `output_name` 指定默认抓取哪块屏）。
 - `mo.system.remote.unattended.enable`：是否编译并启用 `ractl auto` 无人值守运行时切换能力（本身默认未激活，不影响日常开关机）。
@@ -335,17 +344,17 @@ Moonlight 本身不原生同步主机与客户端剪贴板，推荐结合 Tailsc
   sudo tailscale up --accept-dns=false
   ```
 
-### 1. 连接卡顿、RTSP 握手超时或延迟高（走了海外 DERP 中继）
+### 1. 连接卡顿、RTSP 握手超时、误走官方 DERP 或 `direct`
 
-在控制端或被控端运行 `tailscale status` 或 `tailscale ping <对端>`：
+在控制端或被控端运行 `tailscale status`、`tailscale netcheck` 或 `tailscale ping <对端>`：
 
-- 若显示 `direct <IP>:<PORT>`，说明已 P2P UDP 打洞直连。
-- 若持续显示 `via DERP(...)` 且延迟高（如 >500ms）或伴随丢包，Moonlight 常在启动串流时报错 **RTSP handshake（TCP 48010 / UDP 48000 / UDP 48010）**，同时 Sunshine 日志会出现 `Initial Ping Timeout`：
-  - **被控端路由器（治本）**：在家里路由器开启 **IPv6**（使 `ltb16p` 获取全局 IPv6 地址，与手机热点/公网 IPv6 直连）或开启 **UPnP / UDP `41641` 端口转发** 给 `ltb16p`，这样即使控制端处于手机热点等对称 NAT（`MappingVariesByDestIP: true`）也能直连。
-  - **Windows 控制端代理排除**：若 Windows 端开启了 Mihomo/Clash，需配置进程直连与 Tailscale 网段排除（注意：`DOMAIN-SUFFIX,tailscale.com,DIRECT` 不要照搬到 `ltb16p` Linux 端，否则控制面连接会重新超时）：
+- 本方案预期路径为 **`via peer-relay(<轻量云公网IP>:40000:...)`**（UDP 数据转发）；若显示 `direct`，请检查 `ractl status` 是否显示 `Tailscale path : relay-only (direct UDP disabled)`，并确认 `ltb16p` 已 `nixos-rebuild switch` 且重启过 `tailscaled.service`（或执行 `systemctl show tailscaled.service -p Environment -p EnvironmentFiles` 确认 `TS_DEBUG_NEVER_DIRECT_UDP=true` 生效）。
+- 若出现 `via DERP(...)` 且显示的是海外节点而非自建 `900` 区域，检查 Tailscale ACL 是否已设置 `"OmitDefaultRegions": true`；若仅短暂回退到 Region `900` 自建 `derper` 且随后长时间卡顿或出现 Moonlight **RTSP handshake（TCP 48010 / UDP 48000 / UDP 48010）** / `Initial Ping Timeout`：
+  - **排查阿里云 UDP `40000`**：确认云安全组已放行 UDP `40000`，且在被控端运行 `sudo tailscale debug peer-relay-servers` 能看到阿里云节点。
+  - **排查控制端代理排除**：若 Windows 控制端开启了 Mihomo/Clash，需排除自建中继与 Tailscale 网段（注意：`DOMAIN-SUFFIX,tailscale.com,DIRECT` 不要照搬到 `ltb16p` Linux 端，否则控制面会超时）：
     - `tun.route-exclude-address` 排除 `100.64.0.0/10`、`fd7a:115c:a1e0::/48`
-    - 规则补充 `PROCESS-NAME,tailscaled.exe,DIRECT`、`PROCESS-NAME,tailscale-ipn.exe,DIRECT`、`IP-CIDR,100.64.0.0/10,DIRECT,no-resolve`
-  - **弱网临时缓解 / 兜底**：降低 Moonlight 码率至 `8 ~ 12 Mbps`、切为 `60 FPS`，纯写代码改用 SSH / Mosh；长期需要可部署国内轻量云的 Peer Relay 后端（见下方 [中继后端（国内轻量云 Tailscale Peer Relay）](#中继后端国内轻量云-tailscale-peer-relay)）。
+    - 规则补充 `PROCESS-NAME,tailscaled.exe,DIRECT`、`PROCESS-NAME,tailscale-ipn.exe,DIRECT`、`IP-CIDR,100.64.0.0/10,DIRECT,no-resolve`、`IP-CIDR,<轻量云公网IP>/32,DIRECT,no-resolve`
+  - **弱网临时缓解**：降低 Moonlight 码率至 `8 ~ 12 Mbps`、切为 `60 FPS`，纯写代码改用 SSH / Mosh；长期参考下方 [中继后端（国内轻量云 Peer Relay + 自建 DERP 协同）](#中继后端国内轻量云-peer-relay--自建-derp-协同)。
 
 ### 2. Sunshine 提示 `Failed to gain CAP_SYS_ADMIN` / `Unable to find display or encoder`
 
@@ -421,28 +430,128 @@ journalctl -k --since "10 minutes ago" --no-pager | grep -E 'missed_beacons|Conn
 
 ---
 
-## 中继后端（国内轻量云 Tailscale Peer Relay）
+## 中继后端（国内轻量云 Peer Relay + 自建 DERP 协同）
 
-当控制端（例如手机热点 / 酒店严格对称 NAT）与家里 `ltb16p` 无法完成直连打洞时，可在**国内低延迟轻量云服务器**（如阿里云轻量应用服务器，选大陆地域 + 较高峰值带宽）启用 **Tailscale Peer Relay** 作为中继后端。不要使用海外 VPS（如 `rackvps`）充当主力中继，否则国内往返延迟通常超过 400ms。
+为彻底禁用延迟不稳定的 P2P 直连和海外官方 DERP，本方案在**同一台国内低延迟轻量云服务器**（如阿里云轻量应用服务器，大陆地域）上同时运行 **Peer Relay（主数据 UDP 转发）** 与 **自建 `derper`（信令与 TCP 兜底）**。不要使用海外 VPS（如 `rackvps`）充当主力中继，否则国内往返延迟通常超过 400ms。
 
-### 为什么选 Peer Relay（UDP `40000`）而不是传统 DERP（TCP `443`）
+### 为什么需要「Peer Relay + 自建 `derper`」协同
 
-- **纯 UDP 中继**：Peer Relay 走 UDP-over-UDP 转发，避免传统 DERP（TLS/TCP）在丢包时引发 TCP-over-TCP 队头阻塞与延迟抖动，更适合 Moonlight 串流；
-- **无需域名、HTTPS 证书与备案**：不依赖子域名与 TLS 证书校验（传统自建 `derper` 才强制要求 HTTPS 证书）；
-- **免费额度与 ACL 受控**：Tailscale Free/Personal 套餐免费包含最多 2 个 Peer Relay 节点，且必须通过 Tailnet ACL `grants` 授权才允许中继流量。
+- **Peer Relay（UDP `40000`）负责主数据流**：走纯 UDP-over-UDP 转发，避免传统 DERP（TLS/TCP）在丢包时引发 TCP-over-TCP 队头阻塞与延迟抖动，最适合 Moonlight 串流；
+- **为什么不能只配 `OmitDefaultRegions: true` 而不装 `derper`**：Tailscale 在通过 Peer Relay 建连前，节点之间交换 `AllocateUDPRelayEndpoint` 与 `CallMeMaybeVia` 发现信令（`disco`）**必须经过 DERP**；如果在 ACL 中启用 `OmitDefaultRegions: true` 清空官方 DERP 却没有配置可用的自定义 DERP 节点，Peer Relay 自身也无法完成握手，导致整个 Tailnet 失联；
+- **同机自建 `derper` 免域名免备案**：通过 `OpenSSL` 生成 10 年自签名 IP 证书，并在 ACL `derpMap` 使用 `CertName: "sha256-raw:<SHA256>"` 指纹校验，**无需域名、HTTPS 证书签发机构与 ICP 备案**；配合 `--verify-clients` 联动本机 `tailscaled.sock`，仅放行当前 Tailnet 节点。
 
 ### 1. 国内轻量云服务器部署（Ubuntu / Debian）
 
-1. **放行安全组 / 防火墙**：在云厂商控制台防火墙放行入站 **UDP `40000`**（Peer Relay）与 **UDP `41641`**（WireGuard）。
+1. **放行安全组 / 防火墙**：在云厂商控制台防火墙放行以下入站端口：
+   - **UDP `40000`**：Peer Relay 主数据端口；
+   - **UDP `41641`**：云主机自身 WireGuard 端口；
+   - **TCP `3443`**：自建 `derper` TLS 端口（使用非常规高端口避免 `443` 冲突或国内域名阻断检查）；
+   - **UDP `3478`**：自建 `derper` STUN 端口（如服务器本机还开启了 `ufw` 等防火墙，也需同步放行以上 4 个端口）。
 
-2. **配置 Tailscale 控制台 ACL（Access Controls → JSON）**：
+2. **安装 Tailscale（若服务器无法直连 `tailscale.com`）**：
 
-   浏览器打开 Tailscale 官方管理后台 [Access Controls（https://login.tailscale.com/admin/acls）](https://login.tailscale.com/admin/acls) → **JSON editor**（云端控制面，改完保存后会自动下发到所有设备）。在保留原有设备互通规则的基础上，合并 `tagOwners` 与新增的 `grants` 条目：
+   从 `ltb16p` 通过 SSH 反向转发本地 Mihomo 代理（`127.0.0.1:7890`）完成安装：
+
+   ```bash
+   # 在 ltb16p 上带反向代理登录轻量云
+   ssh -R 7890:127.0.0.1:7890 root@<轻量云公网IP>
+
+   # 在轻量云终端临时走代理安装后清理 apt 代理配置
+   printf 'Acquire::http::Proxy "http://127.0.0.1:7890";\nAcquire::https::Proxy "http://127.0.0.1:7890";\n' | sudo tee /etc/apt/apt.conf.d/99temp-proxy
+   http_proxy=http://127.0.0.1:7890 https_proxy=http://127.0.0.1:7890 curl -fsSL https://tailscale.com/install.sh | sudo -E sh
+   sudo rm -f /etc/apt/apt.conf.d/99temp-proxy
+   ```
+
+3. **登录并绑定公网 Peer Relay 入口**（国内云服务器网卡通常只有私网 IP，务必指定 `--relay-server-static-endpoints`）：
+
+   ```bash
+   sudo tailscale up --advertise-tags=tag:peer-relay --accept-dns=false --netfilter-mode=nodivert
+   sudo tailscale set --relay-server-port=40000 --relay-server-static-endpoints="<轻量云公网IP>:40000"
+   ```
+
+   > `--accept-dns=false --netfilter-mode=nodivert` 可避免 Tailscale 改写服务器 DNS 并将 `ts-*` 规则链挂载到系统 `INPUT`/`FORWARD` 主链（防止拦截云厂商 `100.64.0.0/10` 内的内网服务）。因此出现的 `Warning: netfilter=nodivert; add iptables calls to ts-* chains manually.` 属于正常提示，不影响用户态监听 UDP `40000` 的 Peer Relay 与 `derper` 功能（外层已有云防火墙兜底）。
+
+4. **同机编译安装 `derper` 并生成自签名 IP 证书**：
+
+   确认服务器已安装 `golang` 与 `openssl`（若 Go 版本过旧可通过官方 tarball 安装较新 Go），在轻量云执行：
+
+   ```bash
+   # 1) 编译安装 derper（使用国内 Go 代理，无需经过 7890）
+   GOPROXY=https://goproxy.cn,direct go install tailscale.com/cmd/derper@latest
+   sudo install -m 0755 "$(go env GOPATH)/bin/derper" /usr/local/bin/derper
+
+   # 2) 生成 10 年自签名 IP 证书并计算 sha256-raw 指纹
+   export DERP_IP="<轻量云公网IP>"
+   sudo mkdir -p /etc/derper
+   sudo openssl req -x509 -newkey rsa:4096 -sha256 -days 3650 -nodes \
+     -keyout "/etc/derper/${DERP_IP}.key" \
+     -out "/etc/derper/${DERP_IP}.crt" \
+     -subj "/CN=${DERP_IP}" \
+     -addext "subjectAltName=IP:${DERP_IP}"
+   sudo chmod 600 "/etc/derper/${DERP_IP}.key"
+
+   # 记录输出字符串中的 64 位小写 hex（稍后填入 ACL CertName: "sha256-raw:<HEX>"）
+   openssl x509 -in "/etc/derper/${DERP_IP}.crt" -outform DER | sha256sum
+   ```
+
+5. **配置 `derper` systemd 常驻服务**：
+
+   启用 `--verify-clients` 后，`derper` 会通过本地 `/var/run/tailscale/tailscaled.sock` 校验客户端身份，防止公网陌生人白嫖中继：
+
+   ```bash
+   # 确保当前终端已设置 DERP_IP（若重开 SSH 会话请先重新 export DERP_IP="<轻量云公网IP>"）
+   : "${DERP_IP:?请先执行 export DERP_IP=<轻量云公网IP>}"
+
+   sudo tee /etc/systemd/system/derper.service >/dev/null <<EOF
+   [Unit]
+   Description=Tailscale Custom DERP Server (IP self-signed)
+   After=network-online.target tailscaled.service
+   Wants=network-online.target
+   Requires=tailscaled.service
+
+   [Service]
+   ExecStart=/usr/local/bin/derper -hostname=${DERP_IP} -certmode=manual -certdir=/etc/derper -a=:3443 -http-port=-1 -stun-port=3478 -verify-clients
+   Restart=always
+   RestartSec=5
+
+   [Install]
+   WantedBy=multi-user.target
+   EOF
+
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now derper.service
+   sudo systemctl status derper.service
+   ```
+
+6. **按两步灰度切换 Tailscale 控制台 ACL（零断联风险）**：
+
+   浏览器打开 Tailscale 官方管理后台 [Access Controls（https://login.tailscale.com/admin/acls）](https://login.tailscale.com/admin/acls) → **JSON editor**。在保留原有设备互通规则的基础上，合并 `tagOwners`、`derpMap` 与 `grants`：
 
    ```json
    {
      "tagOwners": {
        "tag:peer-relay": ["autogroup:admin"]
+     },
+     "derpMap": {
+       "OmitDefaultRegions": false,
+       "Regions": {
+         "900": {
+           "RegionID": 900,
+           "RegionCode": "ali-sh",
+           "RegionName": "Aliyun Custom DERP",
+           "Nodes": [
+             {
+               "Name": "900a",
+               "RegionID": 900,
+               "HostName": "<轻量云公网IP>",
+               "IPv4": "<轻量云公网IP>",
+               "DERPPort": 3443,
+               "STUNPort": 3478,
+               "CertName": "sha256-raw:<64位小写SHA256>"
+             }
+           ]
+         }
+       }
      },
      "grants": [
        {
@@ -461,39 +570,35 @@ journalctl -k --since "10 minutes ago" --no-pager | grep -E 'missed_beacons|Conn
    }
    ```
 
-3. **安装 Tailscale（若服务器无法直连 `tailscale.com`）**：
+   - **第一步（灰度验证）**：先保持 `"OmitDefaultRegions": false` 保存 ACL，然后在 `ltb16p`、Windows `ltpt14p` **以及阿里云轻量云本机** 验证 Region `900`（TCP `3443`）连通性（两台客户端运行 `tailscale netcheck` 确认输出包含 `ali-sh` 且延迟为几十毫秒；轻量云本机执行 `curl -skI https://<轻量云公网IP>:3443/` 与 `tailscale netcheck`），同时查看 `journalctl -u derper.service` 确认无报错。因为阿里云自己的 `tailscaled`（Peer Relay）也必须能连上 `derper` 接收 `AllocateUDPRelayEndpointRequest` 信令，若轻量云 VPC 不支持访问自身公网 IP（hairpin 失败），切换 `OmitDefaultRegions: true` 后会导致 Peer Relay 静默失效：
 
-   从 `ltb16p` 通过 SSH 反向转发本地 Mihomo 代理（`127.0.0.1:7890`）完成安装：
+     ```bash
+     # 仅当阿里云本机 curl -skI https://<轻量云公网IP>:3443/ 超时（VPC 不支持公网 IP 回环）时添加；
+     # 仅匹配本机出站 TCP 3443，不影响外部客户端与 UDP 3478/40000（如需持久化可并入下方 aliyun-internal-route.service）
+     sudo iptables -t nat -A OUTPUT -d <轻量云公网IP>/32 -p tcp --dport 3443 -j REDIRECT --to-ports 3443
+     ```
 
-   ```bash
-   # 在 ltb16p 上带反向代理登录轻量云
-   ssh -R 7890:127.0.0.1:7890 root@<轻量云公网IP>
+   - **第二步（彻底禁用官方 DERP）**：确认两端与阿里云本机都能连通 Region `900` 后，将 `"OmitDefaultRegions"` 改为 **`true`** 并保存，即彻底切断所有 Tailscale 官方中继。
 
-   # 在轻量云终端临时走代理安装后清理 apt 代理配置
-   printf 'Acquire::http::Proxy "http://127.0.0.1:7890";\nAcquire::https::Proxy "http://127.0.0.1:7890";\n' | sudo tee /etc/apt/apt.conf.d/99temp-proxy
-   http_proxy=http://127.0.0.1:7890 https_proxy=http://127.0.0.1:7890 curl -fsSL https://tailscale.com/install.sh | sudo -E sh
-   sudo rm -f /etc/apt/apt.conf.d/99temp-proxy
-   ```
+   > **应急恢复说明**：启用 `"OmitDefaultRegions": true` 后，阿里云成为唯一的信令与中继单点。如果阿里云因宕机、续费过期或安全组异常导致全网失联，直接用手机或电脑打开 [Access Controls](https://login.tailscale.com/admin/acls) 将 `"OmitDefaultRegions"` 改回 `false` 即可秒级恢复官方 DERP 兜底。
 
-4. **登录并绑定公网 Peer Relay 入口**（国内云服务器网卡通常只有私网 IP，务必指定 `--relay-server-static-endpoints`）：
-
-   ```bash
-   sudo tailscale up --advertise-tags=tag:peer-relay --accept-dns=false --netfilter-mode=nodivert
-   sudo tailscale set --relay-server-port=40000 --relay-server-static-endpoints="<轻量云公网IP>:40000"
-   ```
-
-   > `--accept-dns=false --netfilter-mode=nodivert` 可避免 Tailscale 改写服务器 DNS 并将 `ts-*` 规则链挂载到系统 `INPUT`/`FORWARD` 主链（防止拦截云厂商 `100.64.0.0/10` 内的内网服务）。因此出现的 `Warning: netfilter=nodivert; add iptables calls to ts-* chains manually.` 属于正常提示，不影响用户态监听 UDP `40000` 的 Peer Relay 功能（外层已有云防火墙兜底）。
-
-### 2. 验证 Peer Relay 生效
+### 2. 验证纯自建中继生效
 
 在 `ltb16p` 或 Windows `ltpt14p` 上执行：
 
 ```bash
-tailscale status
+ractl status
+tailscale debug derp-map | jq '{omit: .OmitDefaultRegions, regions: (.Regions | keys)}'
+tailscale netcheck
 tailscale ping <对端-Tailscale-IP>
+tailscale status
 ```
 
-当直连失败触发中继时，路径应显示 `via peer-relay(<轻量云公网IP>:40000:...)`，国内延迟通常稳定在几十毫秒（而不是官方海外 `via DERP(...)`）。
+预期结果：
+- `ractl status` 显示 `Tailscale path : relay-only (direct UDP disabled)`；
+- `tailscale debug derp-map` 仅包含自定义 Region `900` 且 `omit: true`；
+- `tailscale netcheck` 仅检测 `Aliyun Custom DERP (ali-sh)` 并报告 UDP/IPv4 延迟；
+- `tailscale ping` 与 `tailscale status` 显示路径为 `via peer-relay(<轻量云公网IP>:40000:...)`，既不出现 `direct`，也不出现官方海外 `via DERP(...)`。
 
 ### 3. 阿里云内网网段冲突修复（`apt update` 无法解析域名）
 
@@ -504,10 +609,10 @@ tailscale ping <对端-Tailscale-IP>
 
 1. **添加更高优先级（`5200`）的内网路由规则**：
 
-   若上方部署步骤 4 已传入 `--accept-dns=false --netfilter-mode=nodivert`，直接添加策略路由即可；若此前未加过这两个参数，可一并执行 `tailscale set` 补上：
+   若上方部署步骤 3 已传入 `--accept-dns=false --netfilter-mode=nodivert`，直接添加策略路由即可；若此前未加过这两个参数，可一并执行 `tailscale set` 补上：
 
    ```bash
-   # 若步骤 4 未传入过这两个参数，先补上（已传入过可跳过此行）
+   # 若步骤 3 未传入过这两个参数，先补上（已传入过可跳过此行）
    sudo tailscale set --accept-dns=false --netfilter-mode=nodivert
 
    sudo ip rule add to 100.100.0.0/16 lookup main priority 5200
@@ -561,9 +666,15 @@ ractl auto off
 journalctl -u ractl-unattended.service -b
 journalctl --user -u ractl-unattended-session.service -b
 
-# Tailscale 节点与打洞路径检查
+# Tailscale 节点、DERP 地图与中继路径检查
 tailscale status
+tailscale netcheck
 tailscale ping <Windows-Tailscale-IP>
+sudo tailscale debug peer-relay-servers
+systemctl show tailscaled.service -p Environment -p EnvironmentFiles
+
+# 轻量云自建 derper 服务日志（在阿里云端执行）
+journalctl -u derper.service -f
 
 # Sunshine 服务状态与日志
 systemctl --user status sunshine.service

@@ -114,6 +114,21 @@ in
           default = false;
           description = "Start tailscaled automatically on boot";
         };
+        disableDirect = mkOption {
+          type = types.bool;
+          default = false;
+          description = "Disable direct UDP peer-to-peer connections (TS_DEBUG_NEVER_DIRECT_UDP=true) and close inbound UDP 41641, forcing peer traffic through relays";
+        };
+        noProxyHosts = mkOption {
+          type = types.listOf types.str;
+          default = [ ];
+          description = "Extra plaintext hostnames, IPs, or CIDRs appended to tailscaled NO_PROXY when Mihomo proxy is enabled";
+        };
+        noProxySecrets = mkOption {
+          type = types.listOf types.str;
+          default = [ ];
+          description = "SOPS secret names in secrets/vps.yaml whose values are appended to tailscaled NO_PROXY via EnvironmentFile when Mihomo proxy is enabled";
+        };
       };
       vaultwarden = {
         enable = mkEnableOption "Vaultwarden password manager server";

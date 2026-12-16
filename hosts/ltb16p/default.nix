@@ -13,7 +13,11 @@
       bluetooth = true;
       mihomo = true;
       mosh = true;
-      tailscale.enable = true;
+      tailscale = {
+        enable = true;
+        disableDirect = true;
+        noProxySecrets = [ "VPS_ALIYUN_IP" ];
+      };
       sunshine = {
         enable = true;
         adapterName = "/dev/dri/by-path/pci-0000:00:02.0-render";

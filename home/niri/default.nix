@@ -171,8 +171,8 @@ in
         Mod+Alt+L hotkey-overlay-title="Lock the Screen: noctalia" { spawn-sh "noctalia msg session lock"; }
 
         // 截屏和录屏
-        Print { spawn "screenshot"; }
-        Shift+Print { spawn-sh "screenshot --full"; }
+        Print { spawn-sh "noctalia msg screenshot-region"; }
+        Shift+Print { spawn-sh "noctalia msg screenshot-fullscreen"; }
         Mod+Print { spawn "screenrecord"; }
         Mod+Shift+Print { spawn-sh "screenrecord --full"; }
 

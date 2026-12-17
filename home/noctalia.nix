@@ -158,7 +158,10 @@ in
             size = 1;
           };
           screenshot = {
-            save_to_file = false;
+            annotate = true;
+            confirm_region = true;
+            directory = "${config.xdg.userDirs.pictures}/screenshots";
+            freeze_screen = false;
           };
         };
         theme = {

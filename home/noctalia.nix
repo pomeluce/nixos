@@ -8,40 +8,6 @@ in
       enable = true;
       settings = {
         bar = {
-          autoHideDelay = 500;
-          autoShowDelay = 150;
-          backgroundOpacity = 0.85;
-          barType = "simple";
-          capsuleColorKey = "none";
-          capsuleOpacity = 1;
-          contentPadding = 2;
-          density = "comfortable";
-          displayMode = "always_visible";
-          enableExclusionZoneInset = true;
-          fontScale = 1;
-          frameRadius = 12;
-          frameThickness = 8;
-          hideOnOverview = false;
-          marginHorizontal = 4;
-          marginVertical = 4;
-          middleClickAction = "none";
-          middleClickCommand = "";
-          middleClickFollowMouse = false;
-          monitors = [ ];
-          mouseWheelAction = "none";
-          mouseWheelWrap = true;
-          outerCorners = true;
-          position = "top";
-          reverseScroll = false;
-          rightClickAction = "none";
-          rightClickCommand = "";
-          rightClickFollowMouse = true;
-          screenOverrides = [ ];
-          showCapsule = false;
-          showOnWorkspaceSwitch = true;
-          showOutline = false;
-          useSeparateOpacity = false;
-          widgetSpacing = 6;
           widgets = {
             background_opacity = 0.75;
             center = [ "group:g1" ];
@@ -63,7 +29,7 @@ in
             capsule_group = [
               {
                 border = "";
-                fill = "outline";
+                fill = "outline_variant";
                 id = "g1";
                 members = [
                   "audio_visualizer"
@@ -74,7 +40,7 @@ in
                 padding = 14.0;
               }
               {
-                fill = "outline";
+                fill = "outline_variant";
                 id = "g2";
                 members = [
                   "launcher"
@@ -85,14 +51,14 @@ in
                 padding = 14.0;
               }
               {
-                fill = "outline";
+                fill = "outline_variant";
                 id = "g3";
                 members = [ "tray" ];
                 opacity = 0.6;
                 padding = 14.0;
               }
               {
-                fill = "outline";
+                fill = "outline_variant";
                 id = "g4";
                 members = [
                   "notifications"
@@ -102,7 +68,7 @@ in
                 padding = 14.0;
               }
               {
-                fill = "outline";
+                fill = "outline_variant";
                 id = "g5";
                 members = [
                   "network"
@@ -114,7 +80,7 @@ in
                 padding = 14.0;
               }
               {
-                fill = "outline";
+                fill = "outline_variant";
                 id = "g6";
                 members = [
                   "control-center"
@@ -124,7 +90,7 @@ in
                 padding = 14.0;
               }
               {
-                fill = "outline";
+                fill = "outline_variant";
                 id = "g7";
                 members = [ "battery" ];
                 opacity = 0.6;

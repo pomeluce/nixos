@@ -129,6 +129,10 @@
       qbittorrent-enhanced
       qq
       wechat
+      (wpsoffice.override {
+        withCloudService = false;
+        appComponentMode = "prome_independ";
+      })
     ];
   };
 }

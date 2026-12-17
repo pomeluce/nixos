@@ -112,6 +112,12 @@ let
           ];
           reset = 0;
         };
+        tone_display = {
+          reset = 1;
+        };
+        comment_off = {
+          reset = 0;
+        };
       };
       defaultPatch = commonDefaultPatch // {
         "ascii_composer/switch_key/Shift_R" = "noop";

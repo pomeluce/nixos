@@ -40,6 +40,8 @@ in
     programs = {
       # ghostty, wezterm
       terminal = lib.mkDefault "ghostty";
+      # ice, vientiane
+      fcitx5.rime = lib.mkDefault "vientiane";
 
       git.name = lib.mkDefault username;
       git.email = lib.mkDefault "62343478+pomeluce@users.noreply.github.com";

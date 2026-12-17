@@ -382,6 +382,14 @@ in
         ];
         default = "segments";
       };
+      fcitx5.rime = mkOption {
+        type = types.enum [
+          "ice"
+          "vientiane"
+        ];
+        default = "vientiane";
+        description = "Rime input method configuration used by fcitx5-rime.";
+      };
 
       chromium = {
         enable = mkOption {

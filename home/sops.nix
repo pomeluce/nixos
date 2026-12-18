@@ -21,6 +21,12 @@ in
       secrets.VPS_ALIYUN_PORT = {
         sopsFile = ../secrets/vps.yaml;
       };
+      secrets.VPS_GCPCS_IP = {
+        sopsFile = ../secrets/vps.yaml;
+      };
+      secrets.VPS_GCPCS_PORT = {
+        sopsFile = ../secrets/vps.yaml;
+      };
       secrets.VPS_RACK_IP = {
         sopsFile = ../secrets/vps.yaml;
       };

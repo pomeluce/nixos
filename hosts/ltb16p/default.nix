@@ -103,20 +103,25 @@
 
       ssh.enableHost = true;
       ssh.hosts = {
-        "github.com" = {
-          HostName = "ssh.github.com";
-          Port = 443;
-          IdentityFile = "~/.ssh/id_github.pub";
+        aliyuncs = {
+          HostNameSecret = "VPS_ALIYUN_IP";
+          PortSecret = "VPS_ALIYUN_PORT";
+          IdentityFile = "~/.ssh/id_ssh.pub";
+        };
+        gcpcs = {
+          HostNameSecret = "VPS_GCPCS_IP";
+          PortSecret = "VPS_GCPCS_PORT";
+          IdentityFile = "~/.ssh/id_ssh.pub";
         };
         rackvps = {
           HostNameSecret = "VPS_RACK_IP";
           PortSecret = "VPS_RACK_PORT";
           IdentityFile = "~/.ssh/id_ssh.pub";
         };
-        aliyuncs = {
-          HostNameSecret = "VPS_ALIYUN_IP";
-          PortSecret = "VPS_ALIYUN_PORT";
-          IdentityFile = "~/.ssh/id_ssh.pub";
+        "github.com" = {
+          HostName = "ssh.github.com";
+          Port = 443;
+          IdentityFile = "~/.ssh/id_github.pub";
         };
       };
     };

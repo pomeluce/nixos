@@ -151,7 +151,7 @@ secrun [OPTIONS] [--] <command> [args...]
 `rbw://` 引用语法：`rbw://<item>[/<field>][?folder=<folder>]`（含 `/`、空格等特殊字符时按 URL 编码，如 `%20`、`%2F`）。
 
 - `rbw://openai` — 读取 `openai` 条目的密码（`password`）
-- `rbw://chromium-google/GOOGLE_API_KEY` — 读取自定义字段或内建字段（如 `username`、`notes`）
+- `rbw://chromium-sync/GOOGLE_API_KEY` — 读取自定义字段或内建字段（如 `username`、`notes`）
 - `rbw://github/totp?folder=work` — 读取 `work` 文件夹下 `github` 条目的 TOTP 验证码
 
 ### 常用示例
@@ -177,7 +177,7 @@ secrun --no-dump -f .env.secrun -- ./start.sh
 Chromium 的账号同步与 Google API 凭据依赖 Bitwarden：冷启动时由启动器通过 `secrun` 从 `rbw` 按需读取并注入环境，随后在启动 Chromium 前立即执行 `rbw lock`，不在磁盘或常驻环境变量中保留明文密钥。（启动 Chromium 时不启用 `--no-dump`，因为 Linux 下 `PR_SET_DUMPABLE=0` 会令 `/proc/self/{uid_map,gid_map,setgroups}` 归属 `root`，导致 Chromium/Electron 的非特权 `CLONE_NEWUSER` 沙箱启动失败。）
 
 1. **在 Bitwarden 中录入条目**：
-   - 新建一个 Login / Secure Note 条目，默认名称为 **`chromium-google`**（可通过 `mo.programs.chromium.googleCredentialsItem` 自定义，设为 `null` 则禁用注入）。
+   - 新建一个 Login / Secure Note 条目，默认名称为 **`chromium-sync`**（可通过 `mo.programs.chromium.googleCredentialsItem` 自定义，设为 `null` 则禁用注入）。
    - 添加 3 个自定义文本/隐藏字段（Custom Fields，字段名必须严格一致）：
      - `GOOGLE_API_KEY`
      - `GOOGLE_DEFAULT_CLIENT_ID`

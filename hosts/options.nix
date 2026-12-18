@@ -399,7 +399,7 @@ in
         };
         googleCredentialsItem = mkOption {
           type = types.nullOr types.str;
-          default = "chromium-google";
+          default = "chromium-sync";
           description = "Bitwarden/rbw item providing GOOGLE_API_KEY, GOOGLE_DEFAULT_CLIENT_ID, and GOOGLE_DEFAULT_CLIENT_SECRET (null disables injection).";
         };
       };

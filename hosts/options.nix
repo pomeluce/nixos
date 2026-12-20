@@ -399,6 +399,27 @@ in
           default = 165;
         };
       };
+      defaultApps = mkOption {
+        type = types.listOf (
+          types.coercedTo types.package (package: { inherit package; }) (
+            types.submodule {
+              options = {
+                package = mkOption {
+                  type = types.package;
+                  description = "Package providing the desktop entry.";
+                };
+                desktop = mkOption {
+                  type = types.nullOr types.nonEmptyStr;
+                  default = null;
+                  description = "Optional relative desktop file path under share/applications/ when the package ships multiple MIME-capable desktop entries.";
+                };
+              };
+            }
+          )
+        );
+        default = [ ];
+        description = "NixOS-scoped packages installed into environment.systemPackages and registered as default XDG MIME handlers in /etc/xdg/mimeapps.list (not consumed by Home Manager modules; use pkgs.mkMimeapps directly in home/ if needed).";
+      };
     };
 
     # --- advanced configuration of specific programs ---

@@ -60,6 +60,10 @@
       url = "github:noctalia-dev/noctalia";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    mark-shot = {
+      url = "github:jswysnemc/mark-shot";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     silent-sddm = {
       url = "github:uiriansan/SilentSDDM";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -136,6 +140,10 @@
               python -m unittest discover -s ${./home} -p 'test_wsl_pinentry.py' -v
               touch "$out"
             '';
+            mk-mimeapps = import ./lib/test-mk-mimeapps.nix {
+              inherit lib pkgs;
+              mkMimeapps = (import ./lib).mkMimeapps { inherit lib pkgs; };
+            };
             deadnix = pkgs.runCommand "deadnix-check" { } ''
               ${pkgs.deadnix}/bin/deadnix --fail ${./.}
               touch $out

@@ -46,10 +46,10 @@ in
           "SUPER SHIFT, R, exec, pkill noctalia; noctalia"
           "SUPER ALT, L, exec, noctalia msg session lock"
 
-          ",F1, exec, screenshot"
-          "SHIFT, F1, exec, screenshot --full"
-          "SUPER, Print, exec, screenrecord"
-          "SUPER SHIFT, Print, exec, screenrecord --full"
+          ",Print, exec, mark-shot"
+          "SHIFT, Print, exec, mark-shot --fullscreen"
+          "SUPER, Print, exec, mark-shot --record-select"
+          "SUPER SHIFT, Print, exec, mark-shot --record"
 
           ",XF86AudioPlay, exec, playerctl play-pause"
           ",XF86AudioPrev, exec, playerctl previous"
@@ -139,6 +139,10 @@ in
           "float,class:nm-connection-editor"
           "float,class:steam,title:好友列表"
           "float,class:steam,title:Steam 设置"
+          "float,class:^mark-shot-(pin|recording|recording-result|color|history-clear)$"
+          "opacity 1 override 1 override,class:^mark-shot-(pin|color)$"
+          "noblur,class:^mark-shot-pin$"
+          "rounding 0,class:^mark-shot-pin$"
           "noblur,title:^()$,class:^()$"
           "opacity 1 override 1 override,title:^()$,class:^()$"
         ];

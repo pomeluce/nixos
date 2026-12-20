@@ -146,6 +146,22 @@ in
         match app-id="^pinentry-qt$"
         open-floating true
       }
+      window-rule {
+        match app-id="^mark-shot-(pin|recording|recording-result|color|history-clear)$"
+        open-floating true
+      }
+      window-rule {
+        match app-id="^mark-shot-(pin|color)$"
+        opacity 1.0
+      }
+      window-rule {
+        match app-id="^mark-shot-pin$"
+        geometry-corner-radius 0
+        clip-to-geometry false
+        background-effect {
+          blur false
+        }
+      }
       layer-rule {
         match namespace="^noctalia-backdrop"
         place-within-backdrop true
@@ -171,10 +187,10 @@ in
         Mod+Alt+L hotkey-overlay-title="Lock the Screen: noctalia" { spawn-sh "noctalia msg session lock"; }
 
         // 截屏和录屏
-        Print { spawn-sh "noctalia msg screenshot-region"; }
-        Shift+Print { spawn-sh "noctalia msg screenshot-fullscreen"; }
-        Mod+Print { spawn "screenrecord"; }
-        Mod+Shift+Print { spawn-sh "screenrecord --full"; }
+        Print repeat=false { spawn "mark-shot"; }
+        Shift+Print repeat=false { spawn "mark-shot" "--fullscreen"; }
+        Mod+Print repeat=false { spawn "mark-shot" "--record-select"; }
+        Mod+Shift+Print repeat=false { spawn "mark-shot" "--record"; }
 
         // allow-when-locked=true 会在锁屏时也生效
         // 音量控制

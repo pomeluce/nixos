@@ -11,8 +11,14 @@ in
   config = lib.mkIf (config.mo.desktop.enable && isWayland) {
     programs.kdeconnect.enable = true;
 
+    mo.desktop.defaultApps = lib.mkDefault (
+      with pkgs;
+      [
+        loupe
+      ]
+    );
+
     environment.systemPackages = with pkgs; [
-      loupe
       nautilus
       nautilus-python
       nautilus-open-any-terminal
@@ -23,7 +29,7 @@ in
       wl-clipboard
       xrdb
       fprintd
-      screenshot
+      mark-shot
     ];
 
     environment.pathsToLink = [

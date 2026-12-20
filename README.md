@@ -79,6 +79,7 @@ The flake also exposes:
 - `overlays` from `overlays/default.nix`.
 - `checks.chromium-profile` for Chromium profile preference wrapper tests.
 - `checks.niri-layout-init` for Niri initial display-layout migration tests.
+- `checks.mk-mimeapps` for `lib/mk-mimeapps.nix` desktop MIME extraction and merge tests.
 - `checks.deadnix` for dead code detection.
 - `checks.statix` for Nix lint checks (`statix.toml`).
 - `checks.nixfmt` for Nix formatting verification.
@@ -157,7 +158,7 @@ Main groups:
 - `mo.username`, `mo.uid`, `mo.gid`, `mo.devspace` — base user and workspace settings.
 - `mo.profiles` — capability profile switches (`dev.enable`, `physical.enable`) separating workstation/dev hosts from headless servers and WSL.
 - `mo.system` — system services, proxy settings, boot mode, GPU/virtualization options, and extra session variables/paths.
-- `mo.desktop` — desktop enablement, window manager selection, display manager, scaling, cursor/icon themes, and wallpaper settings.
+- `mo.desktop` — desktop enablement, window manager selection, display manager, scaling, cursor/icon themes, wallpaper settings, and NixOS-scoped default XDG MIME applications (`mo.desktop.defaultApps`).
 - `mo.programs` — program-level settings for terminal, browsers (`chromium`, `firefox`), git, SSH, Docker, PostgreSQL, Niri, Neovim, and related tools.
 - `mo.userPackages` — host-specific user package list.
 

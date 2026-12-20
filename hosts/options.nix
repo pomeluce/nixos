@@ -57,6 +57,45 @@ in
         default = true;
         description = "Enable Pi coding agent when agentic tools are enabled";
       };
+      paseo = {
+        enable = mkOption {
+          type = types.bool;
+          default = true;
+          description = "Enable Paseo agent orchestration toolchain when agentic tools are enabled";
+        };
+        desktop = {
+          enable = mkOption {
+            type = types.bool;
+            default = mo.desktop.enable && !mo.system.wsl;
+            description = "Install Paseo Desktop GUI application (bundles its own managed local daemon)";
+          };
+        };
+        daemon = {
+          enable = mkOption {
+            type = types.bool;
+            default = !mo.desktop.enable || mo.system.wsl;
+            description = "Install Paseo CLI and configure the standalone Paseo daemon user service";
+          };
+          autoStart = mkOption {
+            type = types.bool;
+            default = true;
+            description = "Automatically start the Paseo daemon systemd user service";
+          };
+          listen = mkOption {
+            type = types.str;
+            default = if mo.system.wsl then "127.0.0.1:6768" else "127.0.0.1:6767";
+            description = "Listen address (host:port) for the Paseo daemon in ~/.paseo/config.json";
+          };
+          hostnames = mkOption {
+            type = types.listOf types.str;
+            default = [
+              "localhost"
+              ".localhost"
+            ];
+            description = "Allowed hostnames for Paseo daemon DNS-rebinding protection";
+          };
+        };
+      };
     };
 
     # --- system service switch ---

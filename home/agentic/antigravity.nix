@@ -17,6 +17,7 @@ lib.mkIf (agentic.enable && agentic.antigravity) {
         "AGENTS.md"
         "GEMINI.md"
       ];
+      showFeedbackSurvey = false;
     };
     context.AGENTS = ./.agents/AGENTS.md;
     context.GEMINI = ./.agents/AGENTS.md;

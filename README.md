@@ -388,6 +388,7 @@ stored by a search provider in an online account.
 | `home/ssh.nix`         | SSH config generation, `.pub` deployment, and `ssh-agent` setup.      |
 | `home/devspace.nix`    | Creates the devspace directory layout.                                |
 | `home/fastfetch.nix`   | fastfetch configuration.                                              |
+| `home/gtt.nix`         | gtt terminal translator configuration.                                |
 
 When `mo.agentic.enable` is true, `system/packages.nix` installs `bubblewrap` system-wide (so tools such as Codex use the system `bwrap` without warnings), and `home/agentic/sandbox.nix` provides `ai-sandbox` plus `claude-safe`, `codex-safe`, `agy-safe`, and `pi-safe` wrappers that mask `~/.ssh`, `~/.config/sops`, `/etc/ssh`, `/run/secrets`, and `SSH_AUTH_SOCK` while keeping normal project and Home Manager tool state usable.
 

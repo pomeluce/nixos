@@ -17,6 +17,7 @@ in
     ./fastfetch.nix
     ./gc.nix
     ./git.nix
+    ./gtt.nix
     ./maven.nix
     ./node.nix
     ./nvim.nix

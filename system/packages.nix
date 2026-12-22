@@ -66,7 +66,6 @@ in
       shared-mime-info # 共享 MIME 类型数据库
       xdg-utils # XDG 桌面集成工具(xdg-open、xdg-mime 等)
       cliphist # Wayland 剪贴板历史管理器
-      translate-shell # 命令行翻译工具(Google Translate 前端)
       imagemagick # 图像处理与格式转换套件
     ]
     ++ lib.optionals mo.profiles.physical.enable [

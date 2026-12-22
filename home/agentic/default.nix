@@ -30,7 +30,6 @@ in
     ./antigravity.nix
     ./claude
     ./codex.nix
-    ./paseo.nix
     ./pi.nix
     ./sandbox.nix
   ];

@@ -10,6 +10,7 @@
 
     system = {
       wsl = true;
+      antigravityServer.enable = true;
       bluetooth = false;
       mihomo = false;
       docker = true;

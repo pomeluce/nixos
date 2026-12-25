@@ -140,6 +140,19 @@
               python -m unittest discover -s ${./home} -p 'test_wsl_pinentry.py' -v
               touch "$out"
             '';
+            antigravity-server-patcher =
+              pkgs.runCommand "antigravity-server-patcher-check"
+                {
+                  nativeBuildInputs = [
+                    pkgs.patchelf
+                    pkgs.python3
+                  ];
+                }
+                ''
+                  export PYTHONDONTWRITEBYTECODE=1
+                  python -m unittest discover -s ${./system/services/antigravity-server} -p 'test_*.py' -v
+                  touch "$out"
+                '';
             mk-mimeapps = import ./lib/test-mk-mimeapps.nix {
               inherit lib pkgs;
               mkMimeapps = (import ./lib).mkMimeapps { inherit lib pkgs; };

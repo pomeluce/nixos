@@ -36,6 +36,7 @@ in
     ./modules/xdg.nix
 
     # 服务模块
+    ./services/antigravity-server
     ./services/pipewire.nix
     ./services/upower.nix
     ./services/keyd.nix

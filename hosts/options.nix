@@ -61,6 +61,9 @@ in
 
     # --- system service switch ---
     system = {
+      antigravityServer = {
+        enable = mkEnableOption "Auto-patch Antigravity Desktop remote language_server ELF interpreter";
+      };
       bluetooth = mkEnableOption "Bluetooth Support";
       docker = mkEnableOption "Docker Support";
       mihomo = mkEnableOption "Mihomo Service";

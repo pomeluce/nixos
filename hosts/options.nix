@@ -37,6 +37,52 @@ in
     # --- agentic tools ---
     agentic = {
       enable = mkEnableOption "Agentic development tools";
+      akmux = {
+        enable = mkOption {
+          type = types.bool;
+          default = true;
+          description = "Enable AkironMux multi-agent workspace when agentic tools are enabled";
+        };
+        desktop = {
+          enable = mkOption {
+            type = types.bool;
+            default = mo.desktop.enable && !mo.system.wsl;
+            description = "Install AkironMux Desktop GUI suite (includes akmux, akmuxd, akmux-cef-host, and akmux-relay)";
+          };
+        };
+        daemon = {
+          enable = mkOption {
+            type = types.bool;
+            default = !mo.desktop.enable || mo.system.wsl;
+            description = "Configure the standalone akmuxd systemd user service (and install headless akmuxd when desktop is disabled)";
+          };
+          autoStart = mkOption {
+            type = types.bool;
+            default = true;
+            description = "Automatically start the akmuxd systemd user service on login";
+          };
+          listenE2ee = mkOption {
+            type = types.nullOr types.nonEmptyStr;
+            default = null;
+            description = "Optional TCP bind address for Direct E2EE WebSocket listener (e.g. 0.0.0.0:48291)";
+          };
+          advertiseEndpoints = mkOption {
+            type = types.listOf types.nonEmptyStr;
+            default = [ ];
+            description = "Optional advertised Direct E2EE endpoints embedded in Pairing Offers";
+          };
+          relayUrl = mkOption {
+            type = types.nullOr types.nonEmptyStr;
+            default = null;
+            description = "Optional zero-knowledge akmux-relay WebSocket URL";
+          };
+          pushBridgeUrl = mkOption {
+            type = types.nullOr types.nonEmptyStr;
+            default = null;
+            description = "Optional stateless zero-plaintext HTTP Push Bridge endpoint";
+          };
+        };
+      };
       antigravity = mkOption {
         type = types.bool;
         default = true;

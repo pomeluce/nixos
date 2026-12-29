@@ -45,7 +45,8 @@ in
       silent = inputs.silent-sddm.packages.${final.stdenv.hostPlatform.system}.default;
       noctalia = inputs.noctalia.packages.${final.stdenv.hostPlatform.system}.default;
       mark-shot = inputs.mark-shot.packages.${final.stdenv.hostPlatform.system}.default;
-      akmux = inputs.akmux.packages.${final.stdenv.hostPlatform.system}.default;
+      akmux = inputs.akmux.packages.${final.stdenv.hostPlatform.system}.akmux;
+      akmuxd = inputs.akmux.packages.${final.stdenv.hostPlatform.system}.akmuxd;
       lib = prev.lib // {
         inherit (myLib) utils;
       };

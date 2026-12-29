@@ -127,7 +127,6 @@
     };
 
     userPackages = with pkgs; [
-      akmux
       telegram-desktop
       spotify
       reqable

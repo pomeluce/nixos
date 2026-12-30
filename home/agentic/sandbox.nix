@@ -99,7 +99,6 @@ in
     home.packages = [
       aiSandbox
     ]
-    ++ lib.optional agentic.claude (mkSafeWrapper "claude-safe" "claude")
     ++ lib.optional agentic.codex (mkSafeWrapper "codex-safe" "codex")
     ++ lib.optional agentic.antigravity (mkSafeWrapper "agy-safe" "agy")
     ++ lib.optional agentic.pi (mkSafeWrapper "pi-safe" "pi");

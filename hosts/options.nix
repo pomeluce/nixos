@@ -108,11 +108,6 @@ in
         default = true;
         description = "Enable Antigravity CLI when agentic tools are enabled";
       };
-      claude = mkOption {
-        type = types.bool;
-        default = true;
-        description = "Enable Claude Code when agentic tools are enabled";
-      };
       codex = mkOption {
         type = types.bool;
         default = true;

@@ -10,7 +10,6 @@ let
   reconcileArguments = lib.escapeShellArgs (
     [ "--reconcile" ]
     ++ lib.optional agentic.antigravity "--antigravity"
-    ++ lib.optional agentic.claude "--claude"
     ++ lib.optional agentic.codex "--codex"
     ++ lib.optional agentic.pi "--pi"
     ++ [
@@ -29,7 +28,6 @@ in
   imports = [
     ./akmux.nix
     ./antigravity.nix
-    ./claude
     ./codex.nix
     ./pi.nix
     ./sandbox.nix

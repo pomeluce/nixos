@@ -11,8 +11,6 @@ instructions_destination="$agents_destination/AGENTS.md"
 skills_destination="$agents_destination/skills"
 state_directory="$home_directory/.local/state/agentic"
 known_aliases=(
-  "$home_directory/.claude/CLAUDE.md"
-  "$home_directory/.claude/skills"
   "$home_directory/.codex/AGENTS.md"
   "$home_directory/.gemini/antigravity-cli/skills"
   "$home_directory/.pi/agent/AGENTS.md"
@@ -20,7 +18,6 @@ known_aliases=(
 mode=manual
 mode_was_set=false
 enable_antigravity=false
-enable_claude=false
 enable_codex=false
 enable_pi=false
 collections=()
@@ -39,7 +36,6 @@ Modes:
 
 Reconciliation options:
   --antigravity     Create Antigravity resource aliases.
-  --claude          Create Claude resource aliases.
   --codex           Create Codex resource aliases.
   --pi              Create Pi resource aliases.
   --collection DIR  Install every non-deprecated Skill below DIR.
@@ -75,10 +71,6 @@ while (($# > 0)); do
     ;;
   --antigravity)
     enable_antigravity=true
-    shift
-    ;;
-  --claude)
-    enable_claude=true
     shift
     ;;
   --codex)
@@ -118,7 +110,7 @@ if [[ "$home_directory" != /* || "$state_directory" != /* ]]; then
   exit 1
 fi
 
-if [[ "$mode" != reconcile ]] && { $enable_antigravity || $enable_claude || $enable_codex || $enable_pi || ((${#collections[@]} > 0)) || ((${#explicit_skills[@]} > 0)); }; then
+if [[ "$mode" != reconcile ]] && { $enable_antigravity || $enable_codex || $enable_pi || ((${#collections[@]} > 0)) || ((${#explicit_skills[@]} > 0)); }; then
   echo "error: tool and third-party Skill options require --reconcile" >&2
   exit 2
 fi
@@ -219,7 +211,7 @@ add_alias() {
 
 validate_tool() {
   case "$1" in
-  antigravity | claude | codex | pi) ;;
+  antigravity | codex | pi) ;;
   *)
     echo "error: invalid tool in state manifest: $1" >&2
     exit 1
@@ -229,9 +221,7 @@ validate_tool() {
 
 is_known_alias_path() {
   case "$1" in
-  "$home_directory/.claude/CLAUDE.md" | \
-    "$home_directory/.claude/skills" | \
-    "$home_directory/.gemini/antigravity-cli/skills" | \
+  "$home_directory/.gemini/antigravity-cli/skills" | \
     "$home_directory/.codex/AGENTS.md" | \
     "$home_directory/.pi/agent/AGENTS.md") return 0 ;;
   *) return 1 ;;
@@ -305,7 +295,6 @@ manual)
   ;;
 reconcile)
   $enable_antigravity && printf 'antigravity\n' >>"$desired_tools"
-  $enable_claude && printf 'claude\n' >>"$desired_tools"
   $enable_codex && printf 'codex\n' >>"$desired_tools"
   $enable_pi && printf 'pi\n' >>"$desired_tools"
 
@@ -356,10 +345,6 @@ while IFS= read -r tool; do
   antigravity)
     add_alias "$home_directory/.gemini/antigravity-cli/skills" "$skills_destination"
     ;;
-  claude)
-    add_alias "$home_directory/.claude/CLAUDE.md" "$instructions_destination"
-    add_alias "$home_directory/.claude/skills" "$skills_destination"
-    ;;
   codex)
     add_alias "$home_directory/.codex/AGENTS.md" "$instructions_destination"
     ;;
@@ -409,7 +394,6 @@ is_legacy_alias() {
   [[ -L "$path" ]] || return 1
   resolved="$(readlink -f "$path" || true)"
   case "$path" in
-  "$home_directory/.claude/skills" | \
   "$home_directory/.gemini/antigravity-cli/skills")
     [[ "$resolved" == "$authored_skills_root" || "$resolved" == "$skills_destination" ]]
     ;;

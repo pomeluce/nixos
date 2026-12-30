@@ -32,67 +32,52 @@ let
     "/run/current-system/sw/bin"
   ];
 
-  escapeSystemdValue =
-    value: lib.replaceStrings [ "\\" "\"" "%" ] [ "\\\\" "\\\"" "%%" ] (toString value);
+  escapeSystemdPercent = value: lib.replaceStrings [ "%" ] [ "%%" ] (toString value);
 
-  escapeSystemdEnv = name: value: "\"${name}=${escapeSystemdValue value}\"";
+  effectiveBlockedEnvVars = builtins.filter (
+    name: !(builtins.hasAttr name daemonCfg.environment)
+  ) blockedEnvVars;
 
-  escapeSystemdArg = value: "\"${escapeSystemdValue value}\"";
-
-  daemonSessionEnv = lib.mapAttrsToList escapeSystemdEnv (
+  daemonSessionEnv = lib.mapAttrs (_: escapeSystemdPercent) (
     lib.filterAttrs (
       name: value:
       !(builtins.elem name (blockedEnvVars ++ [ "PATH" ])) && !(lib.hasInfix "$" (toString value))
     ) config.home.sessionVariables
   );
 
-  daemonArgs = [
-    "serve"
-    "--no-tray"
-  ]
-  ++ lib.optionals (daemonCfg.listenE2ee != null) [
-    "--listen-e2ee"
-    daemonCfg.listenE2ee
-  ]
-  ++ lib.optionals (daemonCfg.relayUrl != null) [
-    "--relay-url"
-    daemonCfg.relayUrl
-  ]
-  ++ lib.optionals (daemonCfg.pushBridgeUrl != null) [
-    "--push-bridge-url"
-    daemonCfg.pushBridgeUrl
-  ]
-  ++ lib.concatMap (ep: [
-    "--advertise-endpoint"
-    ep
-  ]) daemonCfg.advertiseEndpoints;
+  daemonEnv = {
+    PATH = escapeSystemdPercent (lib.concatStringsSep ":" daemonPath);
+  }
+  // daemonSessionEnv
+  // daemonCfg.environment;
 in
 lib.mkIf (agentic.enable && akmuxCfg.enable) {
   home.packages =
     lib.optional akmuxCfg.desktop.enable pkgs.akmux
     ++ lib.optional (!akmuxCfg.desktop.enable && daemonCfg.enable) pkgs.akmuxd;
 
+  services.akmuxd = lib.mkIf daemonCfg.enable {
+    enable = true;
+    package = daemonPkg;
+    inherit (daemonCfg)
+      noTray
+      socket
+      listenE2ee
+      advertiseEndpoints
+      relayUrl
+      pushBridgeUrl
+      extraArgs
+      ;
+    environment = daemonEnv;
+  };
+
   systemd.user.services.akmuxd = lib.mkIf daemonCfg.enable {
-    Unit = {
-      Description = "AkironMux v3 Host Daemon (akmuxd)";
-      After = [ "network-online.target" ];
-    };
-
     Service = {
-      Type = "simple";
-      ExecStart = "${daemonPkg}/bin/akmuxd ${lib.concatMapStringsSep " " escapeSystemdArg daemonArgs}";
       WorkingDirectory = "%h";
-      Restart = "on-failure";
-      RestartSec = 3;
-      UnsetEnvironment = blockedEnvVars;
-      Environment = [
-        (escapeSystemdEnv "PATH" (lib.concatStringsSep ":" daemonPath))
-      ]
-      ++ daemonSessionEnv;
+      UnsetEnvironment = effectiveBlockedEnvVars;
     };
-
-    Install = lib.mkIf daemonCfg.autoStart {
-      WantedBy = [ "default.target" ];
+    Install = lib.mkIf (!daemonCfg.autoStart) {
+      WantedBy = lib.mkForce [ ];
     };
   };
 }

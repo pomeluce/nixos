@@ -60,6 +60,7 @@ let
           inputs.noctalia.homeModules.default
           inputs.akzsh.homeManagerModules.default
           inputs.akvim.homeManagerModules.default
+          inputs.akmux.homeManagerModules.akmuxd
         ];
       };
     };

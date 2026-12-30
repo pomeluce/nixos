@@ -61,6 +61,16 @@ in
             default = true;
             description = "Automatically start the akmuxd systemd user service on login";
           };
+          noTray = mkOption {
+            type = types.bool;
+            default = true;
+            description = "Pass --no-tray to akmuxd serve to disable the daemon-hosted system tray";
+          };
+          socket = mkOption {
+            type = types.nullOr types.nonEmptyStr;
+            default = null;
+            description = "Optional custom Unix domain socket path passed via --socket";
+          };
           listenE2ee = mkOption {
             type = types.nullOr types.nonEmptyStr;
             default = null;
@@ -80,6 +90,16 @@ in
             type = types.nullOr types.nonEmptyStr;
             default = null;
             description = "Optional stateless zero-plaintext HTTP Push Bridge endpoint";
+          };
+          extraArgs = mkOption {
+            type = types.listOf types.str;
+            default = [ ];
+            description = "Extra command-line arguments appended to akmuxd serve";
+          };
+          environment = mkOption {
+            type = types.attrsOf types.str;
+            default = { };
+            description = "Additional environment variables passed to the akmuxd systemd user service";
           };
         };
       };

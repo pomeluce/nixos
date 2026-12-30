@@ -378,6 +378,7 @@
       rules:
         - GEOSITE,private,DIRECT,no-resolve
         - GEOIP,private,DIRECT,no-resolve
+        # tailscale
         - IP-CIDR,100.64.0.0/10,DIRECT,no-resolve
         - IP-CIDR6,fd7a:115c:a1e0::/48,DIRECT,no-resolve
         # 若需禁用 QUIC 请取消注释 QUIC 两条规则
